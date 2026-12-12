@@ -1,0 +1,103 @@
+package com.anandu.phonewheel
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.anandu.phonewheel.ui.ConnectScreen
+import com.anandu.phonewheel.ui.DriveScreen
+
+class MainActivity : ComponentActivity() {
+  private lateinit var settings: SettingsStore
+  private val state = ControllerState()
+  private lateinit var net: NetLink
+  private lateinit var tilt: TiltSteering
+  private lateinit var haptics: Haptics
+  private var driving by mutableStateOf(false)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    settings = SettingsStore(this)
+    net = NetLink(this, state)
+    tilt = TiltSteering(this, state, settings)
+    haptics = Haptics(this, settings)
+
+    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+      hide(WindowInsetsCompat.Type.systemBars())
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    setContent {
+      MaterialTheme(
+        colorScheme = darkColorScheme(
+          primary = Color(0xFFFF6A13),
+          background = Color(0xFF0E1116),
+          surface = Color(0xFF171B22),
+        ),
+      ) {
+        if (driving) {
+          DriveScreen(
+            state = state,
+            net = net,
+            tilt = tilt,
+            haptics = haptics,
+            settings = settings,
+            onDisconnect = {
+              stopInput()
+              net.disconnect()
+              driving = false
+            },
+          )
+        } else {
+          ConnectScreen(
+            net = net,
+            settings = settings,
+            onPaired = {
+              driving = true
+              startInput()
+            },
+          )
+        }
+      }
+    }
+  }
+
+  private fun startInput() {
+    tilt.start()
+    net.startDriving()
+  }
+
+  private fun stopInput() {
+    tilt.stop()
+    state.releaseAll()
+    state.steer = 0f
+    net.stopDriving()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (driving && net.isPaired) startInput()
+  }
+
+  override fun onPause() {
+    // Let go of everything when the app leaves the screen, so the car never keeps accelerating.
+    if (driving) stopInput()
+    super.onPause()
+  }
+
+  override fun onDestroy() {
+    if (isFinishing) net.disconnect()
+    super.onDestroy()
+  }
+}

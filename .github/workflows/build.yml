@@ -1,0 +1,72 @@
+# Builds both halves of PhoneWheel on every push.
+# Download them from the Actions tab: open the latest green run, then look under "Artifacts":
+#   PhoneWheel-android-apk     -> install on your phone
+#   PhoneWheelHelper-windows   -> run on your laptop
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch: # lets you start a build by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # The GitHub runner already has the Android SDK installed (ANDROID_HOME).
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Use the same signing key every build
+        # So a new APK installs over the old one without uninstalling.
+        # This key is public in the repo and only meant for your own phone.
+        run: |
+          mkdir -p ~/.android
+          cp app/ci-debug.keystore ~/.android/debug.keystore
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneWheel-android-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  windows-helper:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build one-file PhoneWheelHelper.exe
+        # Self-contained: the laptop doesn't need .NET installed.
+        run: >
+          dotnet publish windows/PhoneWheelHelper/PhoneWheelHelper.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -o out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneWheelHelper-windows
+          path: out/PhoneWheelHelper.exe
+          if-no-files-found: error

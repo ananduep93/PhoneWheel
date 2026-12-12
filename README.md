@@ -1,0 +1,102 @@
+# PhoneWheel
+
+Use your Android phone as a controller for **Forza Horizon 4** (or any game that supports an Xbox controller) on your Windows laptop.
+
+- **Phone app:** tilt the phone like a steering wheel, slide your thumbs on the gas and brake pedals, and tap the buttons.
+- **Laptop helper:** a small Windows program that receives the phone's input over your Wi-Fi and turns it into a virtual **Xbox 360 controller**, so the game thinks a real controller is plugged in.
+
+> **Status:** built and compiled automatically by GitHub Actions. It has **not been tested with the real game yet**. If a button does the wrong thing in Forza, change it in Forza's *Settings → Controls* or tell me and I'll change the app.
+
+---
+
+## What you need
+
+- Your Android phone (Android 8 or newer) and your Windows 10/11 laptop **on the same Wi-Fi** (or the phone's hotspot).
+- The **ViGEmBus** driver on the laptop. It's what lets a program create a virtual Xbox controller. It's free and widely used (DS4Windows, Steam tools and others use it). Its author stopped updating it in 2023, but the last version still works on Windows 10 and 11.
+
+## Setup (one time)
+
+### 1. Download the two files
+
+1. Open this repository on GitHub → **Actions** tab → the latest run with a green tick.
+2. At the bottom, under **Artifacts**, download:
+   - `PhoneWheel-android-apk` (contains `app-release.apk`)
+   - `PhoneWheelHelper-windows` (contains `PhoneWheelHelper.exe`)
+3. Unzip both.
+
+### 2. Laptop
+
+1. Install the ViGEmBus driver: go to <https://github.com/nefarius/ViGEmBus/releases/latest>, download the **ViGEmBus setup .exe** (version 1.22.0), run it, and restart the laptop if it asks.
+2. Put `PhoneWheelHelper.exe` somewhere easy, for example your Desktop, and open it.
+   - Windows SmartScreen may say "Windows protected your PC" because the file isn't signed. Click **More info → Run anyway**.
+   - When **Windows Firewall** asks, tick **Private networks** and click **Allow access**. Without this, the phone can't reach the laptop.
+3. The helper window shows a **6-digit pairing code** and says *Virtual Xbox 360 controller: ready*. If it says the driver isn't installed, do step 1 again.
+
+### 3. Phone
+
+1. Copy `app-release.apk` to the phone (USB, Google Drive, or Quick Share) and open it.
+2. Android asks to allow installing apps from that source. Allow it, then tap **Install**.
+3. Open **PhoneWheel**. It searches for your laptop. Tap it, type the 6-digit code from the helper window, and tap **Connect and drive**.
+
+The helper window now shows your phone as connected, the round-trip time in milliseconds, and live bars for steering, gas and brake. Check those move before you start the game.
+
+## Playing
+
+1. Start Forza Horizon 4. It should switch to controller prompts on its own.
+2. Hold the phone in landscape like a wheel. Tap **Recenter** while holding it straight.
+3. Your thumbs rest on the pedals at the edges: the higher you slide your thumb, the harder you press.
+
+| On the phone | Xbox button it presses | Forza Horizon 4 default |
+|---|---|---|
+| Tilt the phone | Left stick (left/right) | Steer |
+| GAS pedal | Right trigger | Accelerate |
+| BRAKE pedal | Left trigger | Brake / reverse |
+| HANDBRAKE | A | Handbrake |
+| Gear + / Gear − | B / X | Shift up / down (manual gears) |
+| Rewind | Y | Rewind |
+| Camera | RB | Change camera |
+| Clutch | LB | Clutch |
+| Horn | Left stick click | Horn |
+| Look back | Right stick click | Look back |
+| D-pad arrows | D-pad | Menus, ANNA, etc. |
+| Map / Pause | View / Menu | Map / Pause menu |
+
+If your Forza button layout is different, the right-hand column may not match. Forza lets you choose a controller layout in its settings.
+
+**Settings** (on the phone, top bar): tilt sensitivity, dead zone, reverse steering, steer with an on-screen slider instead of tilting, vibration, and swap the pedals to the other sides.
+
+**Safety:** if the phone stops sending (app closed, screen off, Wi-Fi drop), the helper lets go of every pedal and button within 0.3 seconds so the car doesn't keep driving.
+
+## Troubleshooting
+
+- **The phone doesn't find the laptop:** check both are on the same Wi-Fi, the helper is open, and the firewall allowed it. You can also type the laptop's address (shown in the helper window, like `192.168.1.10`) on the phone.
+  If you clicked *Cancel* on the firewall prompt: Windows Settings → Privacy & security → Windows Security → Firewall & network protection → *Allow an app through firewall* → tick **PhoneWheelHelper** for Private.
+  If your Wi-Fi is set as a *Public* network in Windows, either set it to *Private* (Settings → Network & internet → Wi-Fi → your network) or also tick Public for the helper.
+- **"Wrong code":** each code works once and changes after 5 wrong tries. Type the code the helper shows now.
+- **Steering goes the wrong way:** Settings → *Reverse steering direction*.
+- **Laggy:** stay close to the router, use 5 GHz Wi-Fi, and keep the laptop in Performance mode. The helper shows the round trip: under about 20 ms is good.
+- **Forza doesn't react:** check the helper says the virtual controller is ready. You can also press Win+R, type `joy.cpl` and see the "Controller (XBOX 360 For Windows)" respond to the phone.
+
+## How it works
+
+```
+Phone (Kotlin, Jetpack Compose)             Laptop (C#, .NET 10, WinForms)
+ tilt sensor + touch pedals/buttons          PhoneWheelHelper.exe
+        │   UDP, 60 messages/second, port 47811        │
+        └──────────────────────────────────────────────▶ checks pairing token
+                                                        │ → ViGEmBus virtual Xbox 360 pad
+        ◀──── tiny "ack" back for each message ──────── │   (game reads it like a real pad)
+```
+
+- **Discovery:** the phone broadcasts a "who's there?" on UDP port 47810; the helper answers with the laptop's name.
+- **Pairing:** the phone sends the 6-digit code. If it matches, the helper gives the phone a random 8-byte token, and only messages from that phone's IP with that token are accepted. This keeps other people on the same Wi-Fi from driving your car. It is not encryption, so use it on your home network.
+- **Driving:** every 16 ms the phone sends 28 bytes: steering, gas, brake, buttons and a sequence number. Old or out-of-order messages are dropped. The laptop sends each message's time back, so the phone can show the round trip.
+
+Code: `android/` (phone app) and `windows/PhoneWheelHelper/` (laptop helper). The message format is described at the top of `Protocol.kt` and `Protocol.cs`, which must stay in step.
+
+### Building yourself
+
+- Phone: open `android/` in Android Studio, or run `./gradlew assembleRelease` in `android/`.
+- Laptop: install the .NET 10 SDK, then `dotnet run --project windows/PhoneWheelHelper`.
+
+`android/app/ci-debug.keystore` is a throwaway signing key kept in the repo so every build installs over the last one. Don't use it for anything you publish.
