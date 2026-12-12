@@ -1,8 +1,10 @@
 # Builds both halves of PhoneWheel on every push.
 # Test builds: Actions tab -> latest green run -> "Artifacts" (needs a GitHub sign-in, kept 90 days).
 # Public releases: on GitHub, Releases -> "Draft a new release" -> new tag like v1.0.0 -> Publish.
-# The "release" job then builds and attaches PhoneWheel.apk and PhoneWheelHelper.exe to it,
-# where anyone can download them without signing in (once the repo is public).
+# The "release" job then builds and attaches PhoneWheel.apk, PhoneWheelHelper.exe and the
+# official ViGEmBus driver installer (with its license) to it, where anyone can download them.
+# To re-attach the files to a release that already exists: Actions -> Build -> Run workflow,
+# and type its tag in "Release tag".
 name: Build
 
 on:
@@ -11,6 +13,11 @@ on:
   release:
     types: [published]
   workflow_dispatch: # lets you start a build by hand from the Actions tab
+    inputs:
+      release_tag:
+        description: "Release tag to attach the files to, like v1.0.0 (leave empty for a test build)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -23,6 +30,9 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A hand-started release run builds the code at that release's tag.
+          ref: ${{ inputs.release_tag || github.ref }}
 
       # The GitHub runner already has the Android SDK installed (ANDROID_HOME).
       - uses: actions/setup-java@v5
@@ -54,6 +64,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A hand-started release run builds the code at that release's tag.
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -75,12 +88,20 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Only when you publish a release on GitHub.
-    if: github.event_name == 'release'
+    # When you publish a release on GitHub, or start the workflow by hand with a release tag.
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: [android, windows-helper]
     runs-on: ubuntu-latest
     permissions:
-      contents: write # lets the job create the release
+      contents: write # lets the job add files to the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+      # Official ViGEmBus driver installer, unchanged. ViGEmBus is BSD 3-Clause licensed,
+      # which allows passing on the installer as long as its license goes with it.
+      VIGEM_TAG: v1.22.0
+      VIGEM_FILE: ViGEmBus_1.22.0_x64_x86_arm64.exe
+      VIGEM_SHA256: 89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -91,23 +112,47 @@ jobs:
           mkdir -p upload
           cp dist/PhoneWheel-android-apk/app-release.apk upload/PhoneWheel.apk
           cp dist/PhoneWheelHelper-windows/PhoneWheelHelper.exe upload/PhoneWheelHelper.exe
+
+      - name: Get the official ViGEmBus driver installer and its license
+        run: |
+          curl -fsSL --retry 3 -o "upload/$VIGEM_FILE" \
+            "https://github.com/nefarius/ViGEmBus/releases/download/$VIGEM_TAG/$VIGEM_FILE"
+          echo "$VIGEM_SHA256  upload/$VIGEM_FILE" | sha256sum -c -
+          # Also compare with the checksum GitHub lists for the official file, when it lists one.
+          listed=$(gh api "repos/nefarius/ViGEmBus/releases/tags/$VIGEM_TAG" \
+            --jq ".assets[] | select(.name == \"$VIGEM_FILE\") | .digest // empty" || true)
+          if [ -n "$listed" ] && [ "$listed" != "sha256:$VIGEM_SHA256" ]; then
+            echo "ViGEmBus installer checksum differs from GitHub's listing ($listed)"; exit 1
+          fi
+          {
+            echo "This license covers ViGEmBus ($VIGEM_FILE), the official unmodified installer"
+            echo "from https://github.com/nefarius/ViGEmBus/releases/tag/$VIGEM_TAG ."
+            echo "It does not cover PhoneWheel. PhoneWheel is not made by or endorsed by Nefarius Software Solutions."
+            echo
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/nefarius/ViGEmBus/$VIGEM_TAG/LICENSE" \
+              || curl -fsSL --retry 3 "https://raw.githubusercontent.com/nefarius/ViGEmBus/master/LICENSE"
+          } > upload/ViGEmBus-LICENSE.txt
+          grep -q "BSD 3-Clause" upload/ViGEmBus-LICENSE.txt
           ls -l upload
 
       - name: Attach the files to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
         run: |
-          gh release upload "$TAG" upload/PhoneWheel.apk upload/PhoneWheelHelper.exe \
-            --repo "$GITHUB_REPOSITORY" --clobber
-          # Add install notes if the release was published without any.
-          if [ -z "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" ]; then
-          cat > notes.md <<'NOTES'
-          **Phone:** download `PhoneWheel.apk` on your Android phone and open it (allow installing apps from your browser or Files when Android asks).
+          gh release upload "$TAG" upload/* --repo "$GITHUB_REPOSITORY" --clobber
+          # Write install notes if the release has none, or still has the older notes from this job.
+          body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          if [ -z "$body" ] || printf '%s' "$body" | grep -q "nefarius/ViGEmBus/releases/latest"; then
+          cat > notes.md <<NOTES
+          All three files are under **Assets** below.
 
-          **Laptop:** first install the ViGEmBus driver (https://github.com/nefarius/ViGEmBus/releases/latest), then download and open `PhoneWheelHelper.exe`. If Windows says "Windows protected your PC", choose **More info → Run anyway**, and allow it on **Private networks** when the firewall asks.
+          **Phone:** download \`PhoneWheel.apk\` on your Android phone and open it (allow installing apps from your browser or Files when Android asks).
+
+          **Laptop:**
+          1. Download \`$VIGEM_FILE\` and run it to install the ViGEmBus driver (one time only, restart if asked).
+          2. Download and open \`PhoneWheelHelper.exe\`. If Windows says "Windows protected your PC", choose **More info → Run anyway**, and allow it on **Private networks** when the firewall asks.
 
           Full setup steps are in the README.
+
+          ViGEmBus is the official, unmodified installer from Nefarius Software Solutions e.U., shared under the BSD 3-Clause License (see \`ViGEmBus-LICENSE.txt\`).
           NOTES
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
           fi

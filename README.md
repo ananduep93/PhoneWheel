@@ -11,10 +11,10 @@ Use your Android phone as a controller for **Forza Horizon 4** (or any game that
 
 - **Android phone:** [PhoneWheel.apk](https://github.com/ananduep93/PhoneWheel/releases/latest/download/PhoneWheel.apk). Open it on the phone and allow installing from your browser or Files app when Android asks.
 - **Windows laptop:**
-  1. Install the free **ViGEmBus** driver first: [ViGEmBus setup](https://github.com/nefarius/ViGEmBus/releases/latest) (download the setup `.exe`, run it, restart if asked).
+  1. Install the free **ViGEmBus** driver first (one time only): [ViGEmBus_1.22.0_x64_x86_arm64.exe](https://github.com/ananduep93/PhoneWheel/releases/latest/download/ViGEmBus_1.22.0_x64_x86_arm64.exe). Run it, click through the installer, and restart if asked. It's the official installer, unchanged, copied onto every release so everything is in one place.
   2. Download [PhoneWheelHelper.exe](https://github.com/ananduep93/PhoneWheel/releases/latest/download/PhoneWheelHelper.exe) and open it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. Allow it on **Private networks** when the firewall asks.
 
-Then open PhoneWheel on the phone, tap your laptop, and type the 6-digit code the helper shows. More detail is in [Setup](#setup-one-time) below.
+All three files are under **Assets** on the release page. Then open PhoneWheel on the phone, tap your laptop, and type the 6-digit code the helper shows. More detail is in [Setup](#setup-one-time) below.
 
 > **Status:** built and compiled automatically by GitHub Actions. It has **not been tested with the real game yet**. If a button does the wrong thing in Forza, change it in Forza's *Settings → Controls* or tell me and I'll change the app.
 
@@ -27,14 +27,14 @@ Then open PhoneWheel on the phone, tap your laptop, and type the 6-digit code th
 
 ## Setup (one time)
 
-### 1. Download the two files
+### 1. Download the files
 
-From the [latest release](https://github.com/ananduep93/PhoneWheel/releases/latest), download `PhoneWheel.apk` (phone) and `PhoneWheelHelper.exe` (laptop).
+From the [latest release](https://github.com/ananduep93/PhoneWheel/releases/latest), download `PhoneWheel.apk` (phone), and `ViGEmBus_1.22.0_x64_x86_arm64.exe` and `PhoneWheelHelper.exe` (laptop).
 (Newer test builds are also under the **Actions** tab → latest green run → **Artifacts**, which needs a GitHub sign-in.)
 
 ### 2. Laptop
 
-1. Install the ViGEmBus driver: go to <https://github.com/nefarius/ViGEmBus/releases/latest>, download the **ViGEmBus setup .exe** (version 1.22.0), run it, and restart the laptop if it asks.
+1. Install the ViGEmBus driver: run `ViGEmBus_1.22.0_x64_x86_arm64.exe` from the release, and restart the laptop if it asks. You only do this once.
 2. Put `PhoneWheelHelper.exe` somewhere easy, for example your Desktop, and open it.
    - Windows SmartScreen may say "Windows protected your PC" because the file isn't signed. Click **More info → Run anyway**.
    - When **Windows Firewall** asks, tick **Private networks** and click **Allow access**. Without this, the phone can't reach the laptop.
@@ -104,7 +104,9 @@ Code: `android/` (phone app) and `windows/PhoneWheelHelper/` (laptop helper). Th
 
 ### Publishing a new version
 
-On GitHub: **Releases → Draft a new release → Choose a tag** → type a new version like `v1.0.1` → **Create new tag** → **Publish release**. A few minutes later GitHub Actions attaches `PhoneWheel.apk` and `PhoneWheelHelper.exe` to it automatically.
+On GitHub: **Releases → Draft a new release → Choose a tag** → type a new version like `v1.0.1` → **Create new tag** → **Publish release**. A few minutes later GitHub Actions attaches `PhoneWheel.apk`, `PhoneWheelHelper.exe`, the ViGEmBus driver installer and its license to it automatically.
+
+To re-attach the files to a release that already exists: **Actions → Build → Run workflow**, and type its tag (like `v1.0.0`) in **Release tag**.
 
 ### Building yourself
 
@@ -112,3 +114,7 @@ On GitHub: **Releases → Draft a new release → Choose a tag** → type a new 
 - Laptop: install the .NET 10 SDK, then `dotnet run --project windows/PhoneWheelHelper`.
 
 `android/app/ci-debug.keystore` is a throwaway signing key kept in the repo so every build installs over the last one. Don't use it for anything you publish.
+
+## Third-party software
+
+The ViGEmBus driver installer attached to each release is the official, unmodified `ViGEmBus_1.22.0_x64_x86_arm64.exe` from [nefarius/ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0), Copyright (c) 2016-2020, Nefarius Software Solutions e.U. It is redistributed under the BSD 3-Clause License, whose full text is attached to each release as `ViGEmBus-LICENSE.txt`. PhoneWheel is not made by or endorsed by Nefarius Software Solutions.
