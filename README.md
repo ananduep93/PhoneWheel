@@ -5,6 +5,17 @@ Use your Android phone as a controller for **Forza Horizon 4** (or any game that
 - **Phone app:** tilt the phone like a steering wheel, slide your thumbs on the gas and brake pedals, and tap the buttons.
 - **Laptop helper:** a small Windows program that receives the phone's input over your Wi-Fi and turns it into a virtual **Xbox 360 controller**, so the game thinks a real controller is plugged in.
 
+## Download
+
+**➡️ [Latest release](https://github.com/ananduep93/PhoneWheel/releases/latest)**: anyone can download from there, no GitHub account needed.
+
+- **Android phone:** [PhoneWheel.apk](https://github.com/ananduep93/PhoneWheel/releases/latest/download/PhoneWheel.apk). Open it on the phone and allow installing from your browser or Files app when Android asks.
+- **Windows laptop:**
+  1. Install the free **ViGEmBus** driver first: [ViGEmBus setup](https://github.com/nefarius/ViGEmBus/releases/latest) (download the setup `.exe`, run it, restart if asked).
+  2. Download [PhoneWheelHelper.exe](https://github.com/ananduep93/PhoneWheel/releases/latest/download/PhoneWheelHelper.exe) and open it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. Allow it on **Private networks** when the firewall asks.
+
+Then open PhoneWheel on the phone, tap your laptop, and type the 6-digit code the helper shows. More detail is in [Setup](#setup-one-time) below.
+
 > **Status:** built and compiled automatically by GitHub Actions. It has **not been tested with the real game yet**. If a button does the wrong thing in Forza, change it in Forza's *Settings → Controls* or tell me and I'll change the app.
 
 ---
@@ -18,11 +29,8 @@ Use your Android phone as a controller for **Forza Horizon 4** (or any game that
 
 ### 1. Download the two files
 
-1. Open this repository on GitHub → **Actions** tab → the latest run with a green tick.
-2. At the bottom, under **Artifacts**, download:
-   - `PhoneWheel-android-apk` (contains `app-release.apk`)
-   - `PhoneWheelHelper-windows` (contains `PhoneWheelHelper.exe`)
-3. Unzip both.
+From the [latest release](https://github.com/ananduep93/PhoneWheel/releases/latest), download `PhoneWheel.apk` (phone) and `PhoneWheelHelper.exe` (laptop).
+(Newer test builds are also under the **Actions** tab → latest green run → **Artifacts**, which needs a GitHub sign-in.)
 
 ### 2. Laptop
 
@@ -34,7 +42,7 @@ Use your Android phone as a controller for **Forza Horizon 4** (or any game that
 
 ### 3. Phone
 
-1. Copy `app-release.apk` to the phone (USB, Google Drive, or Quick Share) and open it.
+1. Download `PhoneWheel.apk` on the phone (or copy it over by USB, Google Drive or Quick Share) and open it.
 2. Android asks to allow installing apps from that source. Allow it, then tap **Install**.
 3. Open **PhoneWheel**. It searches for your laptop. Tap it, type the 6-digit code from the helper window, and tap **Connect and drive**.
 

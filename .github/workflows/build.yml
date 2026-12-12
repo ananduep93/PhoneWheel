@@ -1,12 +1,15 @@
 # Builds both halves of PhoneWheel on every push.
-# Download them from the Actions tab: open the latest green run, then look under "Artifacts":
-#   PhoneWheel-android-apk     -> install on your phone
-#   PhoneWheelHelper-windows   -> run on your laptop
+# Test builds: Actions tab -> latest green run -> "Artifacts" (needs a GitHub sign-in, kept 90 days).
+# Public releases: push a version tag, for example
+#   git tag v1.0.1 && git push origin v1.0.1
+# and the "release" job publishes PhoneWheel.apk and PhoneWheelHelper.exe on the Releases page,
+# where anyone can download them without signing in (once the repo is public).
 name: Build
 
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   workflow_dispatch: # lets you start a build by hand from the Actions tab
 
 permissions:
@@ -70,3 +73,37 @@ jobs:
           name: PhoneWheelHelper-windows
           path: out/PhoneWheelHelper.exe
           if-no-files-found: error
+
+  release:
+    # Only for version tags like v1.0.0.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows-helper]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # lets the job create the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Give the files simple names
+        run: |
+          mkdir -p upload
+          cp dist/PhoneWheel-android-apk/app-release.apk upload/PhoneWheel.apk
+          cp dist/PhoneWheelHelper-windows/PhoneWheelHelper.exe upload/PhoneWheelHelper.exe
+          ls -l upload
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Phone:** download `PhoneWheel.apk` on your Android phone and open it (allow installing apps from your browser or Files when Android asks).
+
+          **Laptop:** first install the ViGEmBus driver (https://github.com/nefarius/ViGEmBus/releases/latest), then download and open `PhoneWheelHelper.exe`. If Windows says "Windows protected your PC", choose **More info → Run anyway**, and allow it on **Private networks** when the firewall asks.
+
+          Full setup steps are in the README.
+          NOTES
+          gh release create "$TAG" upload/PhoneWheel.apk upload/PhoneWheelHelper.exe \
+            --repo "$GITHUB_REPOSITORY" --title "PhoneWheel $TAG" --notes-file notes.md
