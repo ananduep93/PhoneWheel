@@ -1,15 +1,15 @@
 # Builds both halves of PhoneWheel on every push.
 # Test builds: Actions tab -> latest green run -> "Artifacts" (needs a GitHub sign-in, kept 90 days).
-# Public releases: push a version tag, for example
-#   git tag v1.0.1 && git push origin v1.0.1
-# and the "release" job publishes PhoneWheel.apk and PhoneWheelHelper.exe on the Releases page,
+# Public releases: on GitHub, Releases -> "Draft a new release" -> new tag like v1.0.0 -> Publish.
+# The "release" job then builds and attaches PhoneWheel.apk and PhoneWheelHelper.exe to it,
 # where anyone can download them without signing in (once the repo is public).
 name: Build
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch: # lets you start a build by hand from the Actions tab
 
 permissions:
@@ -75,8 +75,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Only for version tags like v1.0.0.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Only when you publish a release on GitHub.
+    if: github.event_name == 'release'
     needs: [android, windows-helper]
     runs-on: ubuntu-latest
     permissions:
@@ -93,11 +93,15 @@ jobs:
           cp dist/PhoneWheelHelper-windows/PhoneWheelHelper.exe upload/PhoneWheelHelper.exe
           ls -l upload
 
-      - name: Publish the release
+      - name: Attach the files to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
+          gh release upload "$TAG" upload/PhoneWheel.apk upload/PhoneWheelHelper.exe \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          # Add install notes if the release was published without any.
+          if [ -z "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" ]; then
           cat > notes.md <<'NOTES'
           **Phone:** download `PhoneWheel.apk` on your Android phone and open it (allow installing apps from your browser or Files when Android asks).
 
@@ -105,5 +109,5 @@ jobs:
 
           Full setup steps are in the README.
           NOTES
-          gh release create "$TAG" upload/PhoneWheel.apk upload/PhoneWheelHelper.exe \
-            --repo "$GITHUB_REPOSITORY" --title "PhoneWheel $TAG" --notes-file notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          fi

@@ -102,6 +102,10 @@ Phone (Kotlin, Jetpack Compose)             Laptop (C#, .NET 10, WinForms)
 
 Code: `android/` (phone app) and `windows/PhoneWheelHelper/` (laptop helper). The message format is described at the top of `Protocol.kt` and `Protocol.cs`, which must stay in step.
 
+### Publishing a new version
+
+On GitHub: **Releases → Draft a new release → Choose a tag** → type a new version like `v1.0.1` → **Create new tag** → **Publish release**. A few minutes later GitHub Actions attaches `PhoneWheel.apk` and `PhoneWheelHelper.exe` to it automatically.
+
 ### Building yourself
 
 - Phone: open `android/` in Android Studio, or run `./gradlew assembleRelease` in `android/`.
