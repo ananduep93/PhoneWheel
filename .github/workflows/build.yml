@@ -1,6 +1,8 @@
 # Builds both halves of PhoneWheel on every push.
 # Test builds: Actions tab -> latest green run -> "Artifacts" (needs a GitHub sign-in, kept 90 days).
-# Public releases: on GitHub, Releases -> "Draft a new release" -> new tag like v1.0.0 -> Publish.
+# Public releases: on GitHub, Releases -> "Draft a new release" -> new tag like v1.1.0 -> Publish.
+# The tag sets the app's version (v1.1.0 -> 1.1.0), and the phone app's "Check for updates"
+# offers it to phones on an older version. Each new release needs a higher number than the last.
 # The "release" job then builds and attaches PhoneWheel.apk, PhoneWheelHelper.exe and the
 # official ViGEmBus driver installer (with its license) to it, where anyone can download them.
 # To re-attach the files to a release that already exists: Actions -> Build -> Run workflow,
@@ -48,6 +50,25 @@ jobs:
         run: |
           mkdir -p ~/.android
           cp app/ci-debug.keystore ~/.android/debug.keystore
+
+      - name: Work out the version from the release tag
+        # v1.2.3 -> versionName 1.2.3, versionCode 10203 (same rule as Updater.codeOf in the app).
+        # The app's updater compares these numbers, so every release needs a higher tag than the last.
+        # Ordinary pushes build a "dev" version (code 1) instead.
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          if [ -z "$TAG" ]; then echo "Test build: no release tag, building a dev version."; exit 0; fi
+          v="${TAG#v}"; v="${v#V}"
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,2}){0,2}$'; then
+            echo "::error::The release tag must look like v1.2.0 (got '$TAG'), so the app can tell which version is newer."
+            exit 1
+          fi
+          IFS=. read -r a b c <<< "$v"
+          code=$(( a * 10000 + ${b:-0} * 100 + ${c:-0} ))
+          echo "Version $v, code $code"
+          echo "APP_VERSION_NAME=$v" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$code" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |

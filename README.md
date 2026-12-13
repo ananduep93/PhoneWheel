@@ -44,7 +44,8 @@ From the [latest release](https://github.com/ananduep93/PhoneWheel/releases/late
 
 1. Download `PhoneWheel.apk` on the phone (or copy it over by USB, Google Drive or Quick Share) and open it.
 2. Android asks to allow installing apps from that source. Allow it, then tap **Install**.
-3. Open **PhoneWheel**. It searches for your laptop. Tap it, type the 6-digit code from the helper window, and tap **Connect and drive**.
+3. Open **PhoneWheel**. On Android 17 and newer it asks to allow **Nearby devices**: tap **Allow**. Android uses that permission for any app that talks to devices on your Wi-Fi, and PhoneWheel can't reach the laptop without it.
+4. It searches for your laptop. Tap it, type the 6-digit code from the helper window, and tap **Connect and drive**.
 
 The helper window now shows your phone as connected, the round-trip time in milliseconds, and live bars for steering, gas and brake. Check those move before you start the game.
 
@@ -75,8 +76,16 @@ If your Forza button layout is different, the right-hand column may not match. F
 
 **Safety:** if the phone stops sending (app closed, screen off, Wi-Fi drop), the helper lets go of every pedal and button within 0.3 seconds so the car doesn't keep driving.
 
+## Updates
+
+The phone app checks GitHub for a newer release when it opens, and you can check any time with **Check for updates** on the first screen. When there is one, tap **Update**: it downloads the new `PhoneWheel.apk` and opens Android's install screen. The first time, Android asks to allow installs from PhoneWheel: allow it, come back, and tap **Update** again. Your settings are kept.
+
+The updater came in v1.1.0, so install that version by hand once. Builds from the Actions tab are "dev" builds: they don't check on their own when opened, but **Check for updates** still works.
+
 ## Troubleshooting
 
+- **"Couldn't connect: sendto failed: EPERM (Operation not permitted)":** this was Android 17 blocking the app from your Wi-Fi in v1.0.0. Install v1.1.0 or newer and allow **Nearby devices** when it asks. If you said no: Settings → Apps → PhoneWheel → Permissions → Nearby devices → Allow. If it still says Android blocked the connection, turn off any VPN, firewall or ad-blocker app, and check Wi-Fi data isn't turned off for PhoneWheel in its app settings.
+- **College, office or public Wi-Fi:** many of these stop devices from talking to each other, so the laptop never answers. Turn on your phone's hotspot, connect the laptop to it, and use the address the helper shows then.
 - **The phone doesn't find the laptop:** check both are on the same Wi-Fi, the helper is open, and the firewall allowed it. You can also type the laptop's address (shown in the helper window, like `192.168.1.10`) on the phone.
   If you clicked *Cancel* on the firewall prompt: Windows Settings → Privacy & security → Windows Security → Firewall & network protection → *Allow an app through firewall* → tick **PhoneWheelHelper** for Private.
   If your Wi-Fi is set as a *Public* network in Windows, either set it to *Private* (Settings → Network & internet → Wi-Fi → your network) or also tick Public for the helper.
@@ -104,7 +113,9 @@ Code: `android/` (phone app) and `windows/PhoneWheelHelper/` (laptop helper). Th
 
 ### Publishing a new version
 
-On GitHub: **Releases → Draft a new release → Choose a tag** → type a new version like `v1.0.1` → **Create new tag** → **Publish release**. A few minutes later GitHub Actions attaches `PhoneWheel.apk`, `PhoneWheelHelper.exe`, the ViGEmBus driver installer and its license to it automatically.
+On GitHub: **Releases → Draft a new release → Choose a tag** → type a new version like `v1.1.0` → **Create new tag** → **Publish release**. A few minutes later GitHub Actions attaches `PhoneWheel.apk`, `PhoneWheelHelper.exe`, the ViGEmBus driver installer and its license to it automatically.
+
+The tag sets the app's version (`v1.2.3` becomes version 1.2.3, code 10203), and phones offer the update only when the number is higher than theirs. So use a higher number every time, in the form `v1.2.3`. Whatever you write in the release description shows in the app's update message.
 
 To re-attach the files to a release that already exists: **Actions → Build → Run workflow**, and type its tag (like `v1.0.0`) in **Release tag**.
 

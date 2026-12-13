@@ -32,12 +32,15 @@ sealed interface LinkStatus {
   data class Driving(val laptopName: String, val signalOk: Boolean) : LinkStatus
 }
 
+/** What a search found, and the reason it found nothing when the phone itself blocked it. */
+data class DiscoverResult(val laptops: List<FoundLaptop>, val error: Throwable? = null)
+
 sealed interface PairResult {
   data object Ok : PairResult
   data class WrongCode(val triesLeft: Int) : PairResult
   data object Locked : PairResult
   data object NoAnswer : PairResult
-  data class Failed(val message: String) : PairResult
+  data class Failed(val message: String, val cause: Throwable? = null) : PairResult
 }
 
 /**
@@ -63,9 +66,12 @@ class NetLink(context: Context, private val state: ControllerState) {
   private val seq = java.util.concurrent.atomic.AtomicInteger(0)
 
   /** Shouts on the Wi-Fi for about two seconds and returns every laptop helper that answered. */
-  suspend fun discover(): List<FoundLaptop> = withContext(Dispatchers.IO) {
+  suspend fun discover(): DiscoverResult = withContext(Dispatchers.IO) {
     val found = LinkedHashMap<String, FoundLaptop>()
+    var sendError: Throwable? = null
+    var anySent = false
     DatagramSocket().use { s ->
+      LocalNetwork.bindToWifi(appContext, s, null)
       s.broadcast = true
       s.soTimeout = 200
       val msg = Protocol.DISCOVER.toByteArray()
@@ -78,6 +84,8 @@ class NetLink(context: Context, private val state: ControllerState) {
         if (now >= nextShout) {
           for (t in targets) {
             runCatching { s.send(DatagramPacket(msg, msg.size, t, Protocol.DISCOVERY_PORT)) }
+              .onSuccess { anySent = true }
+              .onFailure { if (sendError == null) sendError = it }
           }
           nextShout = now + 500
         }
@@ -96,7 +104,7 @@ class NetLink(context: Context, private val state: ControllerState) {
         found[addr.hostAddress ?: continue] = FoundLaptop(name, addr, port)
       }
     }
-    found.values.toList()
+    DiscoverResult(found.values.toList(), if (anySent) null else sendError)
   }
 
   /** Sends the pairing code to the laptop. On success the link is ready for [startDriving]. */
@@ -105,8 +113,9 @@ class NetLink(context: Context, private val state: ControllerState) {
     val s = try {
       DatagramSocket()
     } catch (e: Exception) {
-      return@withContext PairResult.Failed(e.message ?: "Could not open the network")
+      return@withContext PairResult.Failed(LocalNetwork.explain(appContext, e), e)
     }
+    LocalNetwork.bindToWifi(appContext, s, target.address)
     s.soTimeout = 700
     val phoneName = Build.MODEL.replace("|", " ").take(40)
     val msg = (Protocol.PAIR + code.trim() + "|" + phoneName).toByteArray()
@@ -142,7 +151,7 @@ class NetLink(context: Context, private val state: ControllerState) {
         // try again
       } catch (e: Exception) {
         s.close()
-        return@withContext PairResult.Failed(e.message ?: "Network error")
+        return@withContext PairResult.Failed(LocalNetwork.explain(appContext, e), e)
       }
     }
     s.close()

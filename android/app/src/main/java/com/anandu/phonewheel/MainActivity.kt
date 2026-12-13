@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.anandu.phonewheel.ui.ConnectScreen
 import com.anandu.phonewheel.ui.DriveScreen
+import com.anandu.phonewheel.update.UpdatePrompt
 
 class MainActivity : ComponentActivity() {
   private lateinit var settings: SettingsStore
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
               startInput()
             },
           )
+          // Never pops up while driving: only on the connect screen.
+          UpdatePrompt()
         }
       }
     }
