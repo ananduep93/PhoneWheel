@@ -67,9 +67,6 @@ class NetLink(context: Context, private val state: ControllerState) {
   private val _game = MutableStateFlow(GameInfo(Protocol.GameKind.NONE, ""))
   val game: StateFlow<GameInfo> = _game
 
-  /** Called (on a network thread) with the game's rumble motors, 0..255 each, about 60 times a second. */
-  @Volatile var onRumble: ((big: Int, small: Int) -> Unit)? = null
-
   /** The layout on screen, sent to the laptop so its window can show it. */
   @Volatile var layoutId: Int = 0
 
@@ -243,7 +240,6 @@ class NetLink(context: Context, private val state: ControllerState) {
         if (rtt < 0 || rtt > 5000) continue
         val g = _game.value
         if (g.kind != ack.gameKind || g.name != ack.gameName) _game.value = GameInfo(ack.gameKind, ack.gameName)
-        onRumble?.invoke(ack.rumbleBig, ack.rumbleSmall)
         lastAckAt.set(SystemClock.elapsedRealtime())
         smoothed = if (smoothed < 0) rtt.toFloat() else smoothed * 0.9f + rtt * 0.1f
         _roundTripMs.value = smoothed.roundToInt()
@@ -271,7 +267,6 @@ class NetLink(context: Context, private val state: ControllerState) {
       }
     }
     releaseWifiLock()
-    onRumble?.invoke(0, 0)
     if (_status.value is LinkStatus.Driving) _status.value = LinkStatus.Idle
   }
 

@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anandu.phonewheel.ControlLayout
 import com.anandu.phonewheel.ControllerState
-import com.anandu.phonewheel.Haptics
 import com.anandu.phonewheel.LinkStatus
 import com.anandu.phonewheel.NetLink
 import com.anandu.phonewheel.Protocol.GameKind
@@ -62,7 +61,6 @@ fun DriveScreen(
   state: ControllerState,
   net: NetLink,
   tilt: TiltSteering,
-  haptics: Haptics,
   settings: SettingsStore,
   layout: ControlLayout,
   onLayoutChange: (ControlLayout) -> Unit,
@@ -127,11 +125,11 @@ fun DriveScreen(
                 .padding(horizontal = 8.dp, vertical = 3.dp),
             )
           }
-          TextButton(onClick = { showPicker = true; haptics.tick() }) {
+          TextButton(onClick = { showPicker = true }) {
             Text("▦ ${layout.title}", fontWeight = FontWeight.Bold)
           }
           if (layout == ControlLayout.TILT) {
-            TextButton(onClick = { tilt.recenter(); haptics.tick() }) { Text("Recenter") }
+            TextButton(onClick = { tilt.recenter() }) { Text("Recenter") }
           }
           TextButton(onClick = { showSettings = true }) { Text("Settings") }
           TextButton(onClick = onDisconnect) { Text("Leave", color = Brake) }
@@ -139,9 +137,9 @@ fun DriveScreen(
 
         key(layout, settingsVersion) {
           if (layout == ControlLayout.GAMEPAD) {
-            GamepadLayout(state, haptics, settings, Modifier.weight(1f).fillMaxWidth())
+            GamepadLayout(state, settings, Modifier.weight(1f).fillMaxWidth())
           } else {
-            RacingLayout(layout, state, haptics, settings, angle, Modifier.weight(1f).fillMaxWidth())
+            RacingLayout(layout, state, settings, angle, Modifier.weight(1f).fillMaxWidth())
           }
         }
       }
@@ -213,8 +211,6 @@ private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDi
   var swap by remember { mutableStateOf(settings.swapPedals) }
   var stickDead by remember { mutableFloatStateOf(settings.stickDeadZone) }
   var floating by remember { mutableStateOf(settings.floatingSticks) }
-  var vib by remember { mutableStateOf(settings.vibration) }
-  var rumble by remember { mutableStateOf(settings.gameRumble) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -250,10 +246,6 @@ private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDi
         SettingRow("Sticks start where your thumb lands", floating) { floating = it; settings.floatingSticks = it }
         Label("Stick dead zone ${(stickDead * 100).toInt()}%")
         Slider(value = stickDead, onValueChange = { stickDead = it; settings.stickDeadZone = it }, valueRange = 0f..0.3f)
-
-        Section("Vibration")
-        SettingRow("Vibrate on press", vib) { vib = it; settings.vibration = it }
-        SettingRow("Vibrate when the game rumbles", rumble) { rumble = it; settings.gameRumble = it }
       }
     },
   )

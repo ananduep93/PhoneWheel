@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.anandu.phonewheel.ControlLayout
 import com.anandu.phonewheel.ControllerState
-import com.anandu.phonewheel.Haptics
 import com.anandu.phonewheel.Protocol.Btn
 import com.anandu.phonewheel.SettingsStore
 import kotlinx.coroutines.delay
@@ -32,7 +31,6 @@ import kotlinx.coroutines.delay
 fun RacingLayout(
   layout: ControlLayout,
   state: ControllerState,
-  haptics: Haptics,
   settings: SettingsStore,
   tiltAngle: Float,
   modifier: Modifier = Modifier,
@@ -49,8 +47,8 @@ fun RacingLayout(
     }
   }
 
-  val brake = @Composable { m: Modifier -> PedalControl("BRAKE", Brake, analog, { state.lt = it }, haptics, m) }
-  val gas = @Composable { m: Modifier -> PedalControl("GAS", Gas, analog, { state.rt = it }, haptics, m) }
+  val brake = @Composable { m: Modifier -> PedalControl("BRAKE", Brake, analog, { state.lt = it }, m) }
+  val gas = @Composable { m: Modifier -> PedalControl("GAS", Gas, analog, { state.rt = it }, m) }
 
   Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     when (layout) {
@@ -67,7 +65,7 @@ fun RacingLayout(
             modifier = Modifier.fillMaxWidth().height(if (slider) 64.dp else 24.dp),
           )
           Spacer(Modifier.height(4.dp))
-          RacingButtons(state, haptics, Modifier.weight(1f).fillMaxWidth())
+          RacingButtons(state, Modifier.weight(1f).fillMaxWidth())
         }
         (if (swap) brake else gas)(Modifier.weight(0.22f).fillMaxHeight())
       }
@@ -75,14 +73,14 @@ fun RacingLayout(
       ControlLayout.WHEEL, ControlLayout.ARROWS -> {
         // Left thumb steers, right thumb works the pedals, like mobile racing games.
         if (layout == ControlLayout.WHEEL) {
-          SteeringWheel(state, settings, haptics, Modifier.weight(0.34f).fillMaxHeight())
+          SteeringWheel(state, settings, Modifier.weight(0.34f).fillMaxHeight())
         } else {
-          ArrowSteering(state, settings, haptics, Modifier.weight(0.32f).fillMaxHeight())
+          ArrowSteering(state, settings, Modifier.weight(0.32f).fillMaxHeight())
         }
         Column(Modifier.weight(0.36f).fillMaxHeight()) {
           SteerBar(steerShown, "", slider = false, state = state, modifier = Modifier.fillMaxWidth().height(14.dp))
           Spacer(Modifier.height(4.dp))
-          RacingButtons(state, haptics, Modifier.weight(1f).fillMaxWidth())
+          RacingButtons(state, Modifier.weight(1f).fillMaxWidth())
         }
         Row(Modifier.weight(0.32f).fillMaxHeight()) {
           (if (swap) gas else brake)(Modifier.weight(1f).fillMaxHeight())
@@ -97,32 +95,32 @@ fun RacingLayout(
 
 /** Forza Horizon's buttons on a normal controller. */
 @Composable
-fun RacingButtons(state: ControllerState, haptics: Haptics, modifier: Modifier = Modifier) {
+fun RacingButtons(state: ControllerState, modifier: Modifier = Modifier) {
   Column(modifier) {
     Row(Modifier.weight(1f)) {
-      HoldButton("Gear −", "X", Btn.X, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Gear +", "B", Btn.B, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Rewind", "Y", Btn.Y, state, haptics, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Gear −", "X", Btn.X, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Gear +", "B", Btn.B, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Rewind", "Y", Btn.Y, state, Modifier.weight(1f).fillMaxHeight())
     }
     Row(Modifier.weight(1f)) {
-      HoldButton("Camera", "RB", Btn.RB, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Clutch", "LB", Btn.LB, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Horn", "L3", Btn.LS, state, haptics, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Camera", "RB", Btn.RB, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Clutch", "LB", Btn.LB, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Horn", "L3", Btn.LS, state, Modifier.weight(1f).fillMaxHeight())
     }
     Row(Modifier.weight(0.85f)) {
-      HoldButton("Look back", "R3", Btn.RS, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Map", "View", Btn.BACK, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("Pause", "Menu", Btn.START, state, haptics, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Look back", "R3", Btn.RS, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Map", "View", Btn.BACK, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("Pause", "Menu", Btn.START, state, Modifier.weight(1f).fillMaxHeight())
     }
     Row(Modifier.weight(0.75f)) {
-      HoldButton("▲", "", Btn.UP, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("▼", "", Btn.DOWN, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("◀", "", Btn.LEFT, state, haptics, Modifier.weight(1f).fillMaxHeight())
-      HoldButton("▶", "", Btn.RIGHT, state, haptics, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("▲", "", Btn.UP, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("▼", "", Btn.DOWN, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("◀", "", Btn.LEFT, state, Modifier.weight(1f).fillMaxHeight())
+      HoldButton("▶", "", Btn.RIGHT, state, Modifier.weight(1f).fillMaxHeight())
     }
     Row(Modifier.weight(1.2f)) {
       HoldButton(
-        "HANDBRAKE", "A", Btn.A, state, haptics,
+        "HANDBRAKE", "A", Btn.A, state,
         Modifier.weight(1f).fillMaxHeight(), accent = Color(0xFFFFC93C), bigText = true,
       )
     }

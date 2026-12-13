@@ -88,7 +88,7 @@ In the racing layouts **GAS** and **BRAKE** are big buttons: hold to press fully
 
 ### FIFA / EA FC
 
-Choose **Controller** (or let it switch by itself). Every Xbox control is there, in the usual places: left stick to move, right stick for skill moves, A pass, X shoot, B long ball, Y through ball, RT sprint, LB/RB/LT for the game's modifiers, D-pad for tactics. The sticks start where your thumb lands, so you don't have to hit them exactly (turn this off in Settings if you prefer fixed sticks). When the game rumbles, the phone vibrates (Settings → *Vibrate when the game rumbles*).
+Choose **Controller** (or let it switch by itself). Every Xbox control is there, in the usual places: left stick to move, right stick for skill moves, A pass, X shoot, B long ball, Y through ball, RT sprint, LB/RB/LT for the game's modifiers, D-pad for tactics. The sticks start where your thumb lands, so you don't have to hit them exactly (turn this off in Settings if you prefer fixed sticks).
 
 ### How the laptop knows the game
 

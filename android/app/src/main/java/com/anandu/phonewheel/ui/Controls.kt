@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anandu.phonewheel.ControllerState
-import com.anandu.phonewheel.Haptics
 import com.anandu.phonewheel.Protocol.Btn
 import com.anandu.phonewheel.SettingsStore
 import kotlin.math.abs
@@ -85,7 +84,6 @@ fun HoldButton(
   xboxName: String,
   bit: Int,
   state: ControllerState,
-  haptics: Haptics,
   modifier: Modifier = Modifier,
   accent: Color = ButtonDown,
   bigText: Boolean = false,
@@ -107,7 +105,6 @@ fun HoldButton(
           awaitFirstDown(requireUnconsumed = false)
           down = true
           state.setButton(bit, true)
-          haptics.tick()
           waitForUpOrCancellation()
           down = false
           state.setButton(bit, false)
@@ -140,7 +137,6 @@ fun PedalButton(
   label: String,
   color: Color,
   onValue: (Float) -> Unit,
-  haptics: Haptics,
   modifier: Modifier = Modifier,
   textSize: TextUnit = 22.sp,
   corner: Dp = 22.dp,
@@ -160,7 +156,6 @@ fun PedalButton(
           val first = awaitFirstDown(requireUnconsumed = false)
           down = true
           onValueNow(1f)
-          haptics.bump()
           while (true) {
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == first.id } ?: break
@@ -187,7 +182,6 @@ fun Pedal(
   label: String,
   color: Color,
   onValue: (Float) -> Unit,
-  haptics: Haptics,
   modifier: Modifier = Modifier,
 ) {
   var value by remember { mutableFloatStateOf(0f) }
@@ -208,7 +202,6 @@ fun Pedal(
         }
         awaitEachGesture {
           val first = awaitFirstDown(requireUnconsumed = false)
-          haptics.tick()
           set(first.position.y)
           while (true) {
             val event = awaitPointerEvent()
@@ -247,11 +240,10 @@ fun PedalControl(
   color: Color,
   analog: Boolean,
   onValue: (Float) -> Unit,
-  haptics: Haptics,
   modifier: Modifier = Modifier,
 ) {
-  if (analog) Pedal(label, color, onValue, haptics, modifier)
-  else PedalButton(label, color, onValue, haptics, modifier)
+  if (analog) Pedal(label, color, onValue, modifier)
+  else PedalButton(label, color, onValue, modifier)
 }
 
 /**
@@ -264,7 +256,6 @@ fun Joystick(
   floating: Boolean,
   deadZone: Float,
   onMove: (Float, Float) -> Unit,
-  haptics: Haptics,
   modifier: Modifier = Modifier,
   accent: Color = ButtonDown,
 ) {
@@ -290,7 +281,6 @@ fun Joystick(
             )
           } else home
           center = c
-          haptics.tick()
           fun update(pos: Offset) {
             var d = (pos - c) / radius
             val len = d.getDistance()
@@ -335,7 +325,7 @@ fun Joystick(
 
 /** An 8-way D-pad: slide your thumb around it, diagonals press two arrows. */
 @Composable
-fun DPad(state: ControllerState, haptics: Haptics, modifier: Modifier = Modifier) {
+fun DPad(state: ControllerState, modifier: Modifier = Modifier) {
   var bits by remember { mutableIntStateOf(0) }
   val dirs = intArrayOf(Btn.UP, Btn.DOWN, Btn.LEFT, Btn.RIGHT)
   DisposableEffect(Unit) { onDispose { dirs.forEach { state.setButton(it, false) } } }
@@ -358,7 +348,6 @@ fun DPad(state: ControllerState, haptics: Haptics, modifier: Modifier = Modifier
         fun apply(new: Int) {
           if (new == bits) return
           for (d in dirs) state.setButton(d, new and (1 shl d) != 0)
-          if (new != 0) haptics.tick()
           bits = new
         }
         awaitEachGesture {
@@ -414,11 +403,11 @@ fun DPad(state: ControllerState, haptics: Haptics, modifier: Modifier = Modifier
 
 /** A, B, X and Y in the Xbox diamond, in their usual colours. */
 @Composable
-fun FaceButtons(state: ControllerState, haptics: Haptics, modifier: Modifier = Modifier) {
+fun FaceButtons(state: ControllerState, modifier: Modifier = Modifier) {
   @Composable
   fun Face(letter: String, bit: Int, color: Color, m: Modifier) {
     HoldButton(
-      letter, "", bit, state, haptics, m,
+      letter, "", bit, state, m,
       accent = color, bigText = true, shape = CircleShape,
       idle = Color(0xFF1A1F27), labelColor = color,
     )
@@ -447,7 +436,7 @@ fun FaceButtons(state: ControllerState, haptics: Haptics, modifier: Modifier = M
  * It springs back to straight when you let go.
  */
 @Composable
-fun SteeringWheel(state: ControllerState, settings: SettingsStore, haptics: Haptics, modifier: Modifier = Modifier) {
+fun SteeringWheel(state: ControllerState, settings: SettingsStore, modifier: Modifier = Modifier) {
   var wheelDeg by remember { mutableFloatStateOf(0f) }
   var touching by remember { mutableStateOf(false) }
   val shown by animateFloatAsState(
@@ -469,8 +458,6 @@ fun SteeringWheel(state: ControllerState, settings: SettingsStore, haptics: Hapt
           var last = ang(down.position)
           var total = 0f
           touching = true
-          haptics.tick()
-          var lastEdge = false
           while (true) {
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -486,9 +473,6 @@ fun SteeringWheel(state: ControllerState, settings: SettingsStore, haptics: Hapt
             total = (total + d).coerceIn(-lock, lock)
             wheelDeg = total
             state.lx = total / lock
-            val edge = abs(total) >= lock
-            if (edge && !lastEdge) haptics.tick() // a click at full lock
-            lastEdge = edge
           }
           touching = false
           wheelDeg = 0f
@@ -521,7 +505,7 @@ fun SteeringWheel(state: ControllerState, settings: SettingsStore, haptics: Hapt
  * Steering builds up over [SettingsStore.arrowRampSec] and returns to straight when you let go.
  */
 @Composable
-fun ArrowSteering(state: ControllerState, settings: SettingsStore, haptics: Haptics, modifier: Modifier = Modifier) {
+fun ArrowSteering(state: ControllerState, settings: SettingsStore, modifier: Modifier = Modifier) {
   var left by remember { mutableStateOf(false) }
   var right by remember { mutableStateOf(false) }
   DisposableEffect(Unit) { onDispose { state.lx = 0f } }
@@ -560,7 +544,6 @@ fun ArrowSteering(state: ControllerState, settings: SettingsStore, haptics: Hapt
               }
               c.consume()
             }
-            if ((l && !left) || (r && !right)) haptics.tick()
             left = l
             right = r
           }

@@ -96,17 +96,6 @@ class SettingsStore(context: Context) {
     get() = prefs.getBoolean("floatSticks", true)
     set(v) = prefs.edit { putBoolean("floatSticks", v) }
 
-  // ---- Feel ----
-
-  var vibration: Boolean
-    get() = prefs.getBoolean("vibration", true)
-    set(v) = prefs.edit { putBoolean("vibration", v) }
-
-  /** Vibrate when the game rumbles the controller (crashes, tackles, rough roads). */
-  var gameRumble: Boolean
-    get() = prefs.getBoolean("gameRumble", true)
-    set(v) = prefs.edit { putBoolean("gameRumble", v) }
-
   var lastLaptopIp: String
     get() = prefs.getString("lastIp", "") ?: ""
     set(v) = prefs.edit { putString("lastIp", v) }
