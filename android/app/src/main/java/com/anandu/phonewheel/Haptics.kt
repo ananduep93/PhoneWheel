@@ -30,8 +30,9 @@ class Haptics(context: Context, private val settings: SettingsStore) {
     if (!settings.vibration || !ok) return
     // While the game is rumbling, the rumble wins: a tick would cut it short.
     if (SystemClock.elapsedRealtime() < rumbleUntil) return
-    val amp = if (vibrator!!.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
-    runCatching { vibrator.vibrate(VibrationEffect.createOneShot(ms, amp)) }
+    val v = vibrator ?: return
+    val amp = if (v.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
+    runCatching { v.vibrate(VibrationEffect.createOneShot(ms, amp)) }
   }
 
   /**
@@ -44,7 +45,7 @@ class Haptics(context: Context, private val settings: SettingsStore) {
     val now = SystemClock.elapsedRealtime()
     if (level < 8) {
       if (lastRumbleLevel >= 8) {
-        runCatching { vibrator!!.cancel() }
+        runCatching { vibrator?.cancel() }
         rumbleUntil = 0L
       }
       lastRumbleLevel = level
@@ -54,8 +55,9 @@ class Haptics(context: Context, private val settings: SettingsStore) {
     if (!changed && now < rumbleUntil - 40) return
     lastRumbleLevel = level
     rumbleUntil = now + 150
-    val amp = if (vibrator!!.hasAmplitudeControl()) level.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
-    runCatching { vibrator.vibrate(VibrationEffect.createOneShot(150, amp)) }
+    val v = vibrator ?: return
+    val amp = if (v.hasAmplitudeControl()) level.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
+    runCatching { v.vibrate(VibrationEffect.createOneShot(150, amp)) }
   }
 
   fun stopRumble() {
