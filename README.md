@@ -1,8 +1,8 @@
 # PhoneWheel
 
-Use your Android phone as a controller for **Forza Horizon 4** (or any game that supports an Xbox controller) on your Windows laptop.
+Use your Android phone as a controller for **Forza Horizon 4**, **EA FC / FIFA**, or any game that supports an Xbox controller on your Windows laptop.
 
-- **Phone app:** tilt the phone like a steering wheel, slide your thumbs on the gas and brake pedals, and tap the buttons.
+- **Phone app:** pick a racing layout (tilt the phone, turn an on-screen wheel, or press steering arrows) with press-and-hold gas and brake buttons, or a full Xbox controller with both sticks and every button. It can switch by itself when you open a racing game or another game on the laptop.
 - **Laptop helper:** a small Windows program that receives the phone's input over your Wi-Fi and turns it into a virtual **Xbox 360 controller**, so the game thinks a real controller is plugged in.
 
 ## Download
@@ -51,15 +51,31 @@ The helper window now shows your phone as connected, the round-trip time in mill
 
 ## Playing
 
-1. Start Forza Horizon 4. It should switch to controller prompts on its own.
-2. Hold the phone in landscape like a wheel. Tap **Recenter** while holding it straight.
-3. Your thumbs rest on the pedals at the edges: the higher you slide your thumb, the harder you press.
+1. Start the game on the laptop.
+2. On the phone, tap the **layout button** in the top bar (it shows the layout's name) to choose how you want to play.
+3. Leave **Switch by itself** on: when a racing game is in front on the laptop the phone shows your racing layout, and for any other game it shows the full controller. A layout you pick yourself stays until you open a different game.
 
-| On the phone | Xbox button it presses | Forza Horizon 4 default |
+### Layouts
+
+| Layout | Steering | Best for |
 |---|---|---|
-| Tilt the phone | Left stick (left/right) | Steer |
-| GAS pedal | Right trigger | Accelerate |
-| BRAKE pedal | Left trigger | Brake / reverse |
+| **Controller** | Both sticks, D-pad, A B X Y, LB RB, LT RT, View, Menu, Xbox, stick clicks | FIFA / EA FC and every non-racing game |
+| **Tilt** | Tilt the phone like a wheel (tap **Recenter** while holding it straight) | Racing |
+| **Wheel** | Turn the on-screen wheel with one thumb; it springs back when you let go | Racing |
+| **Arrows** | Hold ◀ or ▶; slide between them without lifting | Racing, like mobile racing games |
+| **Slide** | Slide your thumb along a bar | Racing on phones without a tilt sensor |
+
+In the racing layouts **GAS** and **BRAKE** are big buttons: hold to press fully, let go to release. If you prefer the old slide pedals, turn on *Slide pedals* in Settings.
+
+**Tilt sensitivity:** in the layout picker or Settings, 1 is calm and 10 is twitchy. The default (5) needs about 60° of tilt for full lock. Settings also has the gentle-middle curve, dead zone, smoothing and reverse steering.
+
+### Racing buttons (Forza Horizon 4 defaults)
+
+| On the phone | Xbox button | Forza Horizon 4 |
+|---|---|---|
+| Steering | Left stick (left/right) | Steer |
+| GAS | Right trigger | Accelerate |
+| BRAKE | Left trigger | Brake / reverse |
 | HANDBRAKE | A | Handbrake |
 | Gear + / Gear − | B / X | Shift up / down (manual gears) |
 | Rewind | Y | Rewind |
@@ -67,18 +83,26 @@ The helper window now shows your phone as connected, the round-trip time in mill
 | Clutch | LB | Clutch |
 | Horn | Left stick click | Horn |
 | Look back | Right stick click | Look back |
-| D-pad arrows | D-pad | Menus, ANNA, etc. |
+| ▲ ▼ ◀ ▶ | D-pad | Menus, ANNA, etc. |
 | Map / Pause | View / Menu | Map / Pause menu |
 
-If your Forza button layout is different, the right-hand column may not match. Forza lets you choose a controller layout in its settings.
+### FIFA / EA FC
 
-**Settings** (on the phone, top bar): tilt sensitivity, dead zone, reverse steering, steer with an on-screen slider instead of tilting, vibration, and swap the pedals to the other sides.
+Choose **Controller** (or let it switch by itself). Every Xbox control is there, in the usual places: left stick to move, right stick for skill moves, A pass, X shoot, B long ball, Y through ball, RT sprint, LB/RB/LT for the game's modifiers, D-pad for tactics. The sticks start where your thumb lands, so you don't have to hit them exactly (turn this off in Settings if you prefer fixed sticks). When the game rumbles, the phone vibrates (Settings → *Vibrate when the game rumbles*).
 
-**Safety:** if the phone stops sending (app closed, screen off, Wi-Fi drop), the helper lets go of every pedal and button within 0.3 seconds so the car doesn't keep driving.
+### How the laptop knows the game
+
+The helper looks at which app is in front once a second. It has a list of racing games (Forza, Need for Speed, The Crew, F1, Dirt, Assetto Corsa, BeamNG and more) and football games (EA FC, FIFA, eFootball). Any other app that fills the whole screen counts as a game, so the phone shows the full controller.
+
+If your game is sorted wrong: open the game, come back to the helper window and press **Count last game as racing** or **Count it as not racing**. **Edit game list** opens the list in Notepad (`%AppData%\PhoneWheel\games.txt`): one game per line by its name in Task Manager → Details, without `.exe`, like `racing: ForzaHorizon4`. A `*` at the end matches any name that starts with it.
+
+**Safety:** if the phone stops sending (app closed, screen off, Wi-Fi drop), the helper lets go of every stick, trigger and button within 0.3 seconds so the car doesn't keep driving. Changing layouts also lets go of everything first.
 
 ## Updates
 
 The phone app checks GitHub for a newer release when it opens, and you can check any time with **Check for updates** on the first screen. When there is one, tap **Update**: it downloads the new `PhoneWheel.apk` and opens Android's install screen. The first time, Android asks to allow installs from PhoneWheel: allow it, come back, and tap **Update** again. Your settings are kept.
+
+The phone app can't update the laptop helper. When a release says the helper changed (like v1.2.0), download the new **PhoneWheelHelper.exe**, close the old one and open the new one. A v1.2 phone tells you if the helper is too old; an old phone still works with a new helper, just without layouts.
 
 The updater came in v1.1.0, so install that version by hand once. Builds from the Actions tab are "dev" builds: they don't check on their own when opened, but **Check for updates** still works.
 
@@ -90,6 +114,9 @@ The updater came in v1.1.0, so install that version by hand once. Builds from th
   If you clicked *Cancel* on the firewall prompt: Windows Settings → Privacy & security → Windows Security → Firewall & network protection → *Allow an app through firewall* → tick **PhoneWheelHelper** for Private.
   If your Wi-Fi is set as a *Public* network in Windows, either set it to *Private* (Settings → Network & internet → Wi-Fi → your network) or also tick Public for the helper.
 - **"Wrong code":** each code works once and changes after 5 wrong tries. Type the code the helper shows now.
+- **"The helper on your laptop is older than this app":** download the new PhoneWheelHelper.exe from the latest release, close the old helper, open the new one, and connect again.
+- **The phone doesn't switch layouts:** check *Switch by itself* is on in the layout picker, and that the helper shows the game in front. If it shows the wrong kind, use the helper's buttons or game list (see above).
+- **Steering is too sensitive:** lower *Tilt sensitivity*, or raise *Smoothing* or the *Gentle middle* curve.
 - **Steering goes the wrong way:** Settings → *Reverse steering direction*.
 - **Laggy:** stay close to the router, use 5 GHz Wi-Fi, and keep the laptop in Performance mode. The helper shows the round trip: under about 20 ms is good.
 - **Forza doesn't react:** check the helper says the virtual controller is ready. You can also press Win+R, type `joy.cpl` and see the "Controller (XBOX 360 For Windows)" respond to the phone.
@@ -107,7 +134,8 @@ Phone (Kotlin, Jetpack Compose)             Laptop (C#, .NET 10, WinForms)
 
 - **Discovery:** the phone broadcasts a "who's there?" on UDP port 47810; the helper answers with the laptop's name.
 - **Pairing:** the phone sends the 6-digit code. If it matches, the helper gives the phone a random 8-byte token, and only messages from that phone's IP with that token are accepted. This keeps other people on the same Wi-Fi from driving your car. It is not encryption, so use it on your home network.
-- **Driving:** every 16 ms the phone sends 28 bytes: steering, gas, brake, buttons and a sequence number. Old or out-of-order messages are dropped. The laptop sends each message's time back, so the phone can show the round trip.
+- **Playing:** every 16 ms the phone sends 36 bytes: both sticks, both triggers, the buttons, the layout and a sequence number. Old or out-of-order messages are dropped. The laptop answers each one with its time (for the round trip), the kind of game in front with its name, and the game's rumble.
+- **Versions:** a v1.2 phone adds "|2" when pairing and the helper answers with its version, so a new phone and an old helper notice the mismatch. Old phones (28-byte messages) still work with the new helper.
 
 Code: `android/` (phone app) and `windows/PhoneWheelHelper/` (laptop helper). The message format is described at the top of `Protocol.kt` and `Protocol.cs`, which must stay in step.
 
