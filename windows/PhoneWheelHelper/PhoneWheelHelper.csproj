@@ -9,7 +9,7 @@
     <AssemblyName>PhoneWheelHelper</AssemblyName>
     <RootNamespace>PhoneWheelHelper</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <!-- Lets the code compile on Linux/macOS build machines too. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>

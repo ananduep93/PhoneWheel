@@ -16,6 +16,8 @@ public sealed class MainForm : Form
 
     private readonly VirtualPad _pad;
     private readonly PhoneServer _server;
+    private readonly GameWatcher _games;
+    private readonly Label _game = new();
     private readonly Label _code = new();
     private readonly Label _addresses = new();
     private readonly Label _driver = new();
@@ -30,12 +32,13 @@ public sealed class MainForm : Form
         BackColor = Bg;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10f);
-        ClientSize = new Size(560, 560);
-        MinimumSize = new Size(480, 520);
+        ClientSize = new Size(580, 700);
+        MinimumSize = new Size(500, 600);
         StartPosition = FormStartPosition.CenterScreen;
 
         _pad = new VirtualPad();
-        _server = new PhoneServer(_pad);
+        _games = new GameWatcher();
+        _server = new PhoneServer(_pad, _games);
 
         var layout = new TableLayoutPanel
         {
@@ -66,7 +69,7 @@ public sealed class MainForm : Form
         row.Controls.Add(drop);
         layout.Controls.Add(row);
 
-        foreach (var l in new[] { _addresses, _driver, _phone, _buttons })
+        foreach (var l in new[] { _addresses, _driver, _phone, _game, _buttons })
         {
             l.AutoSize = true;
             l.MaximumSize = new Size(500, 0);
@@ -75,7 +78,20 @@ public sealed class MainForm : Form
             layout.Controls.Add(l);
         }
 
-        _inputs.Height = 120;
+        // Auto-switch: tell the helper which games are racing games.
+        var gameRow = new FlowLayoutPanel { AutoSize = true, BackColor = Bg, Margin = new Padding(0, 0, 0, 4) };
+        var racing = MakeButton("Count last game as racing");
+        racing.Click += (_, _) => RememberLast("racing");
+        var notRacing = MakeButton("Count it as not racing");
+        notRacing.Click += (_, _) => RememberLast("game");
+        var edit = MakeButton("Edit game list");
+        edit.Click += (_, _) => GameWatcher.OpenList();
+        gameRow.Controls.Add(racing);
+        gameRow.Controls.Add(notRacing);
+        gameRow.Controls.Add(edit);
+        layout.Controls.Add(gameRow);
+
+        _inputs.Height = 190;
         _inputs.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _inputs.Width = 500;
         _inputs.Margin = new Padding(0, 10, 0, 0);
@@ -117,7 +133,7 @@ public sealed class MainForm : Form
 
         if (_pad.Ready)
         {
-            _driver.Text = "Virtual Xbox 360 controller: ready. Forza Horizon 4 sees it as a normal controller.";
+            _driver.Text = "Virtual Xbox 360 controller: ready. Games see it as a normal controller.";
             _driver.ForeColor = Good;
         }
         else
@@ -126,16 +142,55 @@ public sealed class MainForm : Form
             _driver.ForeColor = Bad;
         }
 
-        _buttons.Text = "Buttons held: " + ButtonNames(_server.Buttons);
-        _inputs.Steer = _server.Steer / 32767f;
-        _inputs.Throttle = _server.Throttle / 255f;
-        _inputs.Brake = _server.Brake / 255f;
+        var kind = _games.Kind;
+        var front = _games.Name;
+        _game.Text = kind switch
+        {
+            Protocol.GameKind.Racing => $"Game in front: {front} (racing, {_games.Reason}). Phone switches to its racing layout.",
+            Protocol.GameKind.Other => $"Game in front: {front} (not racing, {_games.Reason}). Phone switches to the full controller.",
+            _ => "Game in front: none. The phone keeps its layout." +
+                 (_games.LastApp.Length > 0 ? $"  Last app: {_games.LastApp}." : ""),
+        };
+        _game.ForeColor = kind == Protocol.GameKind.None ? Soft : Accent;
+        if (_server.Paired && _server.PhoneLayout.Length > 0) _game.Text += $"  Phone layout: {_server.PhoneLayout}.";
+        if (_server.Paired && _server.LegacyPhone)
+            _game.Text += "  This phone has an older PhoneWheel, so it can't switch layouts. Update the app on the phone.";
+
+        var st = _server.State;
+        _buttons.Text = "Buttons held: " + ButtonNames(st.Buttons);
+        _inputs.Lx = st.Lx / 32767f;
+        _inputs.Ly = st.Ly / 32767f;
+        _inputs.Rx = st.Rx / 32767f;
+        _inputs.Ry = st.Ry / 32767f;
+        _inputs.Lt = st.Lt / 255f;
+        _inputs.Rt = st.Rt / 255f;
         _inputs.Invalidate();
+    }
+
+    private void RememberLast(string kindWord)
+    {
+        var app = _games.Kind != Protocol.GameKind.None ? _games.Name : _games.LastApp;
+        if (string.IsNullOrWhiteSpace(app))
+        {
+            MessageBox.Show(this, "Open the game first, then come back to this window and press the button.", "PhoneWheel");
+            return;
+        }
+        try
+        {
+            _games.Remember(app, kindWord);
+            MessageBox.Show(this, kindWord == "racing"
+                ? $"{app} now counts as a racing game."
+                : $"{app} now counts as a game that isn't racing.", "PhoneWheel");
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, "Couldn't save the game list: " + e.Message, "PhoneWheel");
+        }
     }
 
     private static string ButtonNames(ushort b)
     {
-        var names = new[] { "A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L-stick", "R-stick", "Up", "Down", "Left", "Right" };
+        var names = new[] { "A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L-stick", "R-stick", "Up", "Down", "Left", "Right", "Xbox" };
         var held = names.Where((_, i) => (b & (1 << i)) != 0).ToArray();
         return held.Length == 0 ? "none" : string.Join(", ", held);
     }
@@ -183,14 +238,15 @@ public sealed class MainForm : Form
     {
         _ui.Stop();
         _server.Dispose();
+        _games.Dispose();
         _pad.Dispose();
         base.OnFormClosing(e);
     }
 
-    /// <summary>Draws the steering, gas and brake as bars so you can check the phone works before starting the game.</summary>
+    /// <summary>Draws the sticks and triggers as bars so you can check the phone works before starting the game.</summary>
     private sealed class InputView : Control
     {
-        public float Steer, Throttle, Brake;
+        public float Lx, Ly, Rx, Ry, Lt, Rt;
 
         public InputView()
         {
@@ -226,9 +282,12 @@ public sealed class MainForm : Form
                 }
             }
 
-            Bar(14, "Steering", Steer, Accent, true);
-            Bar(48, "Gas", Throttle, Good, false);
-            Bar(82, "Brake", Brake, Bad, false);
+            Bar(10, "Steer / L ↔", Lx, Accent, true);
+            Bar(38, "L stick ↕", Ly, Accent, true);
+            Bar(66, "R stick ↔", Rx, Soft, true);
+            Bar(94, "R stick ↕", Ry, Soft, true);
+            Bar(122, "Gas / RT", Rt, Good, false);
+            Bar(150, "Brake / LT", Lt, Bad, false);
         }
     }
 }
