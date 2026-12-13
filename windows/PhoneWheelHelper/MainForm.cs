@@ -21,6 +21,7 @@ public sealed class MainForm : Form
     private readonly Label _update = new();
     private readonly Button _updateNow;
     private readonly Button _checkUpdates;
+    private readonly Button _closeOthers;
     private Updater.Release? _available;
     private bool _updating;
     private readonly Label _code = new();
@@ -104,6 +105,14 @@ public sealed class MainForm : Form
             layout.Controls.Add(l);
         }
 
+        // Shown only when another copy of the helper holds the ports.
+        _closeOthers = MakeButton("Close the other copy");
+        _closeOthers.BackColor = Accent;
+        _closeOthers.Visible = false;
+        _closeOthers.Margin = new Padding(0, 0, 0, 8);
+        _closeOthers.Click += (_, _) => CloseOthers();
+        layout.Controls.Add(_closeOthers);
+
         // Auto-switch: tell the helper which games are racing games.
         var gameRow = new FlowLayoutPanel { AutoSize = true, BackColor = Bg, Margin = new Padding(0, 0, 0, 4) };
         var racing = MakeButton("Count last game as racing");
@@ -125,7 +134,8 @@ public sealed class MainForm : Form
 
         _addresses.Text = "This laptop: " + Environment.MachineName + "  ·  " + LocalAddresses();
 
-        _server.Start();
+        // Right after an update the old helper may still be letting go of the ports: give it a few seconds.
+        _server.Start(justUpdated ? 8_000 : 1_000);
         _ui.Tick += (_, _) => RefreshView();
         _ui.Start();
         RefreshView();
@@ -196,6 +206,8 @@ public sealed class MainForm : Form
         try
         {
             Updater.SwapAndRestart(file);
+            // Everything is closed already; leave straight away so nothing keeps this copy running.
+            Environment.Exit(0);
         }
         catch (Exception e)
         {
@@ -205,10 +217,28 @@ public sealed class MainForm : Form
         Close();
     }
 
+    private void CloseOthers()
+    {
+        _closeOthers.Enabled = false;
+        Cursor = Cursors.WaitCursor;
+        try
+        {
+            Updater.CloseOtherCopies();
+            _server.Start(3_000);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+            _closeOthers.Enabled = true;
+        }
+        RefreshView();
+    }
+
     private void RefreshView()
     {
         _code.Text = _server.PairingCode;
 
+        _closeOthers.Visible = !_server.Listening;
         if (_server.StartupProblem is { } p)
         {
             _phone.Text = p;

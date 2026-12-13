@@ -57,28 +57,56 @@ public sealed class PhoneServer : IDisposable
         _games = games;
     }
 
-    public void Start()
+    /// <summary>True once both UDP ports are open.</summary>
+    public bool Listening => _control != null;
+
+    /// <summary>
+    /// Opens the two UDP ports and starts answering the phone. If another program still holds the
+    /// ports (for example the old helper that is closing after an update), keeps trying for up to
+    /// <paramref name="waitMs"/> milliseconds. Safe to call again after a failure.
+    /// </summary>
+    public bool Start(int waitMs = 0)
     {
-        try
+        if (Listening) return true;
+        var deadline = Environment.TickCount64 + waitMs;
+        while (true)
         {
-            _discovery = new UdpClient(new IPEndPoint(IPAddress.Any, Protocol.DiscoveryPort)) { EnableBroadcast = true };
-            _control = new UdpClient(new IPEndPoint(IPAddress.Any, Protocol.ControlPort));
-            // Windows reports "connection reset" on UDP sockets after an unreachable reply; ignore that.
-            const int SIO_UDP_CONNRESET = -1744830452;
-            _control.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
-            _discovery.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
-        }
-        catch (SocketException e)
-        {
-            StartupProblem = $"Couldn't listen on UDP ports {Protocol.DiscoveryPort}/{Protocol.ControlPort} ({e.SocketErrorCode}). " +
-                             "Is another copy of PhoneWheel Helper already open?";
-            return;
+            UdpClient? discovery = null, control = null;
+            try
+            {
+                discovery = new UdpClient(new IPEndPoint(IPAddress.Any, Protocol.DiscoveryPort)) { EnableBroadcast = true };
+                control = new UdpClient(new IPEndPoint(IPAddress.Any, Protocol.ControlPort));
+                // Windows reports "connection reset" on UDP sockets after an unreachable reply; ignore that.
+                const int SIO_UDP_CONNRESET = -1744830452;
+                control.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
+                discovery.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
+                _discovery = discovery;
+                _control = control;
+                StartupProblem = null;
+                break;
+            }
+            catch (SocketException e)
+            {
+                discovery?.Dispose();
+                control?.Dispose();
+                if (Environment.TickCount64 < deadline)
+                {
+                    Thread.Sleep(250);
+                    continue;
+                }
+                StartupProblem = e.SocketErrorCode == SocketError.AddressAlreadyInUse
+                    ? "Another copy of PhoneWheel Helper is already open, so this one can't talk to your phone. " +
+                      "Press \"Close the other copy\" below, or close the other window yourself."
+                    : $"Couldn't listen on UDP ports {Protocol.DiscoveryPort}/{Protocol.ControlPort} ({e.SocketErrorCode}).";
+                return false;
+            }
         }
 
         _ = Task.Run(DiscoveryLoop);
         var t = new Thread(ControlLoop) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "PhoneWheel control" };
         t.Start();
         _watchdog = new System.Threading.Timer(_ => Watchdog(), null, 100, 50);
+        return true;
     }
 
     private async Task DiscoveryLoop()

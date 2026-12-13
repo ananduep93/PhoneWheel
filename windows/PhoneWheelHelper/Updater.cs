@@ -177,13 +177,24 @@ public static class Updater
         });
     }
 
-    /// <summary>Called at start: waits for the old helper to close and tidies up after an update.</summary>
+    /// <summary>
+    /// Called at start. After an update, waits for the old helper to close (and ends it if it is
+    /// stuck), so its network ports are free, then deletes the old file.
+    /// </summary>
     public static void AfterStart(string[] args)
     {
         int i = Array.IndexOf(args, "--after-update");
-        if (i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var pid))
+        if (i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var pid) && pid != Environment.ProcessId)
         {
-            try { using var p = Process.GetProcessById(pid); p.WaitForExit(10_000); }
+            try
+            {
+                using var p = Process.GetProcessById(pid);
+                if (IsHelper(p) && !p.WaitForExit(15_000))
+                {
+                    p.Kill();
+                    p.WaitForExit(5_000);
+                }
+            }
             catch { /* already closed */ }
         }
         var dir = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
@@ -194,6 +205,48 @@ public static class Updater
             Thread.Sleep(300);
         }
         TryDelete(Path.Combine(dir, "PhoneWheelHelper.update.tmp"));
+    }
+
+    /// <summary>How many other PhoneWheel Helper windows are open on this laptop.</summary>
+    public static int OtherCopies()
+    {
+        int n = 0;
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                if (p.Id != Environment.ProcessId && IsHelper(p)) n++;
+            }
+        }
+        return n;
+    }
+
+    /// <summary>Closes every other PhoneWheel Helper on this laptop, so this one can use the ports.</summary>
+    public static void CloseOtherCopies()
+    {
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                if (p.Id == Environment.ProcessId || !IsHelper(p)) continue;
+                try
+                {
+                    // Ask nicely first (like pressing the window's X), then insist.
+                    if (!(p.CloseMainWindow() && p.WaitForExit(3_000)))
+                    {
+                        p.Kill();
+                        p.WaitForExit(5_000);
+                    }
+                }
+                catch { /* it closed by itself, or it isn't ours to close */ }
+            }
+        }
+    }
+
+    private static bool IsHelper(Process p)
+    {
+        try { return p.ProcessName.StartsWith("PhoneWheelHelper", StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
     }
 
     public static bool JustUpdated(string[] args) => args.Contains("--after-update");

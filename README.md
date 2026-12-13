@@ -116,6 +116,7 @@ The updater came in v1.1.0, so install that version by hand once. Builds from th
   If you clicked *Cancel* on the firewall prompt: Windows Settings → Privacy & security → Windows Security → Firewall & network protection → *Allow an app through firewall* → tick **PhoneWheelHelper** for Private.
   If your Wi-Fi is set as a *Public* network in Windows, either set it to *Private* (Settings → Network & internet → Wi-Fi → your network) or also tick Public for the helper.
 - **"Wrong code":** each code works once and changes after 5 wrong tries. Type the code the helper shows now.
+- **"Another copy of PhoneWheel Helper is already open" (or "Wrong code" with the right code):** two helpers are running and the phone is talking to the other one. Press **Close the other copy** in the helper window, or end every *PhoneWheelHelper* in Task Manager and open the helper once.
 - **"The helper on your laptop is older than this app":** download the new PhoneWheelHelper.exe from the latest release, close the old helper, open the new one, and connect again.
 - **The phone doesn't switch layouts:** check *Switch by itself* is on in the layout picker, and that the helper shows the game in front. If it shows the wrong kind, use the helper's buttons or game list (see above).
 - **Steering is too sensitive:** lower *Tilt sensitivity*, or raise *Smoothing* or the *Gentle middle* curve.
