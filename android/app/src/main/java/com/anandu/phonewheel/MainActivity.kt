@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
   private lateinit var tilt: TiltSteering
   private lateinit var haptics: Haptics
   private var driving by mutableStateOf(false)
+  private var layout by mutableStateOf(ControlLayout.TILT)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -31,6 +32,9 @@ class MainActivity : ComponentActivity() {
     net = NetLink(this, state)
     tilt = TiltSteering(this, state, settings)
     haptics = Haptics(this, settings)
+    layout = settings.layout.let { if (it == ControlLayout.TILT && !tilt.available) ControlLayout.WHEEL else it }
+    net.layoutId = layout.id
+    net.onRumble = { big, small -> if (settings.gameRumble) haptics.rumble(big, small) }
 
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -54,6 +58,8 @@ class MainActivity : ComponentActivity() {
             tilt = tilt,
             haptics = haptics,
             settings = settings,
+            layout = layout,
+            onLayoutChange = { changeLayout(it) },
             onDisconnect = {
               stopInput()
               net.disconnect()
@@ -76,15 +82,26 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private fun changeLayout(next: ControlLayout) {
+    // Let go of every button and stick first, so nothing stays held across layouts.
+    state.releaseAll()
+    layout = next
+    settings.layout = next
+    net.layoutId = next.id
+    tilt.active = driving && next == ControlLayout.TILT
+    haptics.bump()
+  }
+
   private fun startInput() {
-    tilt.start()
+    tilt.active = layout == ControlLayout.TILT
+    tilt.resume()
     net.startDriving()
   }
 
   private fun stopInput() {
     tilt.stop()
+    haptics.stopRumble()
     state.releaseAll()
-    state.steer = 0f
     net.stopDriving()
   }
 

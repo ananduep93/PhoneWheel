@@ -266,6 +266,8 @@ fun ConnectScreen(net: NetLink, settings: SettingsStore, onPaired: () -> Unit) {
                 PairResult.NoAnswer -> message = "The laptop didn't answer. Check the helper is open, the address matches, " +
                   "and Windows Firewall allows it (see the README). College and public Wi-Fi often stop devices " +
                   "from talking to each other: if you're on one, turn on your phone's hotspot and connect the laptop to it."
+                PairResult.OldHelper -> message = "The helper on your laptop is older than this app. Download the new " +
+                  "PhoneWheelHelper.exe from the latest release on GitHub, close the old helper and open the new one, then connect again."
                 is PairResult.Failed -> {
                   message = r.message
                   allowed = LocalNetwork.hasPermission(context)
@@ -277,7 +279,7 @@ fun ConnectScreen(net: NetLink, settings: SettingsStore, onPaired: () -> Unit) {
           },
           enabled = chosen != null && code.length == 6 && !busy,
           modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (busy) "Connecting…" else "Connect and drive", fontSize = 17.sp) }
+        ) { Text(if (busy) "Connecting…" else "Connect and play", fontSize = 17.sp) }
         message?.let {
           Spacer(Modifier.height(12.dp))
           Text(

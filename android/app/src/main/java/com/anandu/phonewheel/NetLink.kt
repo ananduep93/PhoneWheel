@@ -33,6 +33,9 @@ sealed interface LinkStatus {
 }
 
 /** What a search found, and the reason it found nothing when the phone itself blocked it. */
+/** What the laptop says is in front on its screen right now. */
+data class GameInfo(val kind: Int, val name: String)
+
 data class DiscoverResult(val laptops: List<FoundLaptop>, val error: Throwable? = null)
 
 sealed interface PairResult {
@@ -40,6 +43,8 @@ sealed interface PairResult {
   data class WrongCode(val triesLeft: Int) : PairResult
   data object Locked : PairResult
   data object NoAnswer : PairResult
+  /** The laptop runs a PhoneWheel Helper older than v1.2, which can't do the new layouts. */
+  data object OldHelper : PairResult
   data class Failed(val message: String, val cause: Throwable? = null) : PairResult
 }
 
@@ -57,6 +62,16 @@ class NetLink(context: Context, private val state: ControllerState) {
   /** Smoothed round trip phone -> laptop -> phone in milliseconds, or -1 when unknown. */
   private val _roundTripMs = MutableStateFlow(-1)
   val roundTripMs: StateFlow<Int> = _roundTripMs
+
+  /** The game in front on the laptop, as the helper last reported it. */
+  private val _game = MutableStateFlow(GameInfo(Protocol.GameKind.NONE, ""))
+  val game: StateFlow<GameInfo> = _game
+
+  /** Called (on a network thread) with the game's rumble motors, 0..255 each, about 60 times a second. */
+  @Volatile var onRumble: ((big: Int, small: Int) -> Unit)? = null
+
+  /** The layout on screen, sent to the laptop so its window can show it. */
+  @Volatile var layoutId: Int = 0
 
   private var socket: DatagramSocket? = null
   private var token: ByteArray? = null
@@ -118,7 +133,8 @@ class NetLink(context: Context, private val state: ControllerState) {
     LocalNetwork.bindToWifi(appContext, s, target.address)
     s.soTimeout = 700
     val phoneName = Build.MODEL.replace("|", " ").take(40)
-    val msg = (Protocol.PAIR + code.trim() + "|" + phoneName).toByteArray()
+    // The "|2" at the end tells the helper this phone speaks protocol 2.
+    val msg = (Protocol.PAIR + code.trim() + "|" + phoneName + "|" + Protocol.PROTOCOL_VERSION).toByteArray()
     val buf = ByteArray(256)
     repeat(4) {
       try {
@@ -129,8 +145,18 @@ class NetLink(context: Context, private val state: ControllerState) {
         val text = String(p.data, 0, p.length, Charsets.UTF_8)
         when {
           text.startsWith(Protocol.PAIR_OK) -> {
-            val t = Protocol.hexToBytes(text.removePrefix(Protocol.PAIR_OK).trim())
+            val parts = text.removePrefix(Protocol.PAIR_OK).trim().split('|')
+            val t = Protocol.hexToBytes(parts[0].trim())
               ?: return@withContext PairResult.Failed("The laptop sent a bad reply").also { s.close() }
+            val helperVersion = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 1
+            if (helperVersion < Protocol.PROTOCOL_VERSION) {
+              // An older helper paired us, but it only knows the old 28-byte input. Say goodbye
+              // so it doesn't wait for us, and ask for the new helper.
+              val bye = Protocol.encodeBye(t)
+              repeat(2) { runCatching { s.send(DatagramPacket(bye, bye.size, target.address, target.port)) } }
+              s.close()
+              return@withContext PairResult.OldHelper
+            }
             socket = s
             token = t
             seq.set(0)
@@ -170,19 +196,22 @@ class NetLink(context: Context, private val state: ControllerState) {
     val lastAckAt = AtomicLong(SystemClock.elapsedRealtime())
 
     val sender = scope.launch {
-      val out = ByteArray(Protocol.INPUT_SIZE)
+      val out = ByteArray(Protocol.INPUT2_SIZE)
       val periodNs = 16_666_667L // 60 per second
       var next = System.nanoTime()
       while (isActive) {
-        val steer = (state.steer.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
-        Protocol.encodeInput(
+        Protocol.encodeInput2(
           out, t, seq.incrementAndGet(),
           phoneTimeMs = SystemClock.elapsedRealtime().toInt(),
-          steer = steer,
-          throttle = (state.throttle * 255f).roundToInt(),
-          brake = (state.brake * 255f).roundToInt(),
+          lx = axis(state.lx),
+          ly = axis(state.ly),
+          rx = axis(state.rx),
+          ry = axis(state.ry),
+          lt = (state.lt.coerceIn(0f, 1f) * 255f).roundToInt(),
+          rt = (state.rt.coerceIn(0f, 1f) * 255f).roundToInt(),
           buttons = state.buttonBits(),
           lastRoundTripMs = _roundTripMs.value.coerceAtLeast(0),
+          layout = layoutId,
         )
         runCatching { s.send(DatagramPacket(out, out.size, target.address, target.port)) }
 
@@ -209,9 +238,12 @@ class NetLink(context: Context, private val state: ControllerState) {
           if (s.isClosed) break else continue
         }
         if (p.address != target.address) continue
-        val echoed = Protocol.decodeAck(p.data, p.length) ?: continue
-        val rtt = SystemClock.elapsedRealtime().toInt() - echoed
+        val ack = Protocol.decodeAck(p.data, p.length) ?: continue
+        val rtt = SystemClock.elapsedRealtime().toInt() - ack.phoneTimeMs
         if (rtt < 0 || rtt > 5000) continue
+        val g = _game.value
+        if (g.kind != ack.gameKind || g.name != ack.gameName) _game.value = GameInfo(ack.gameKind, ack.gameName)
+        onRumble?.invoke(ack.rumbleBig, ack.rumbleSmall)
         lastAckAt.set(SystemClock.elapsedRealtime())
         smoothed = if (smoothed < 0) rtt.toFloat() else smoothed * 0.9f + rtt * 0.1f
         _roundTripMs.value = smoothed.roundToInt()
@@ -231,14 +263,15 @@ class NetLink(context: Context, private val state: ControllerState) {
     if (wasDriving && s != null && t != null && target != null) {
       // One last "hands off" message so the car stops at once instead of after the laptop's timeout.
       scope.launch {
-        val out = ByteArray(Protocol.INPUT_SIZE)
+        val out = ByteArray(Protocol.INPUT2_SIZE)
         repeat(2) {
-          Protocol.encodeInput(out, t, seq.incrementAndGet(), SystemClock.elapsedRealtime().toInt(), 0, 0, 0, 0, 0)
+          Protocol.encodeInput2(out, t, seq.incrementAndGet(), SystemClock.elapsedRealtime().toInt(), 0, 0, 0, 0, 0, 0, 0, 0, layoutId)
           runCatching { s.send(DatagramPacket(out, out.size, target.address, target.port)) }
         }
       }
     }
     releaseWifiLock()
+    onRumble?.invoke(0, 0)
     if (_status.value is LinkStatus.Driving) _status.value = LinkStatus.Idle
   }
 
@@ -254,6 +287,7 @@ class NetLink(context: Context, private val state: ControllerState) {
     token = null
     laptop = null
     _roundTripMs.value = -1
+    _game.value = GameInfo(Protocol.GameKind.NONE, "")
     if (s != null && t != null && target != null) {
       scope.launch {
         val bye = Protocol.encodeBye(t)
@@ -262,6 +296,8 @@ class NetLink(context: Context, private val state: ControllerState) {
       }
     }
   }
+
+  private fun axis(v: Float): Short = (v.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
 
   private fun broadcastAddresses(): List<InetAddress> {
     val list = mutableListOf<InetAddress>(InetAddress.getByName("255.255.255.255"))
