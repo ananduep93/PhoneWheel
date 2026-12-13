@@ -93,13 +93,31 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Work out the version from the release tag
+        # v1.2.3 -> 1.2.3. The helper's updater compares it with the latest release.
+        # Ordinary pushes build a "dev" helper, which doesn't check for updates on its own.
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          if [ -z "$TAG" ]; then echo "HELPER_VERSION=0.0.0" >> "$GITHUB_ENV"; echo "HELPER_TAG=" >> "$GITHUB_ENV"; exit 0; fi
+          v="${TAG#v}"; v="${v#V}"
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,2}){0,2}$'; then
+            echo "::error::The release tag must look like v1.2.0 (got '$TAG')."
+            exit 1
+          fi
+          echo "HELPER_VERSION=$v" >> "$GITHUB_ENV"
+          echo "HELPER_TAG=$TAG" >> "$GITHUB_ENV"
+
       - name: Build one-file PhoneWheelHelper.exe
         # Self-contained: the laptop doesn't need .NET installed.
+        shell: bash
         run: >
           dotnet publish windows/PhoneWheelHelper/PhoneWheelHelper.csproj
           -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
+          -p:Version=$HELPER_VERSION -p:ReleaseTag=$HELPER_TAG
           -o out
 
       - uses: actions/upload-artifact@v4

@@ -102,7 +102,9 @@ If your game is sorted wrong: open the game, come back to the helper window and 
 
 The phone app checks GitHub for a newer release when it opens, and you can check any time with **Check for updates** on the first screen. When there is one, tap **Update**: it downloads the new `PhoneWheel.apk` and opens Android's install screen. The first time, Android asks to allow installs from PhoneWheel: allow it, come back, and tap **Update** again. Your settings are kept.
 
-The phone app can't update the laptop helper. When a release says the helper changed (like v1.2.0), download the new **PhoneWheelHelper.exe**, close the old one and open the new one. A v1.2 phone tells you if the helper is too old; an old phone still works with a new helper, just without layouts.
+The laptop helper updates itself too, from v1.2.0 on: when it opens it checks for a newer release, and **Update now** downloads the new `PhoneWheelHelper.exe`, puts it in place of the old one and restarts (your phone then connects again with the new code). You can also press **Check for updates** any time. Keep the helper in a folder you can change, like Desktop, Documents or Downloads, so it doesn't need admin rights to update.
+
+To get v1.2.0 itself, download the new helper by hand once, like the phone's first updater version. A v1.2 phone tells you if the helper is too old; an old phone still works with a new helper, just without layouts.
 
 The updater came in v1.1.0, so install that version by hand once. Builds from the Actions tab are "dev" builds: they don't check on their own when opened, but **Check for updates** still works.
 

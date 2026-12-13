@@ -18,6 +18,11 @@ public sealed class MainForm : Form
     private readonly PhoneServer _server;
     private readonly GameWatcher _games;
     private readonly Label _game = new();
+    private readonly Label _update = new();
+    private readonly Button _updateNow;
+    private readonly Button _checkUpdates;
+    private Updater.Release? _available;
+    private bool _updating;
     private readonly Label _code = new();
     private readonly Label _addresses = new();
     private readonly Label _driver = new();
@@ -26,7 +31,7 @@ public sealed class MainForm : Form
     private readonly InputView _inputs = new();
     private readonly System.Windows.Forms.Timer _ui = new() { Interval = 100 };
 
-    public MainForm()
+    public MainForm(bool justUpdated = false)
     {
         Text = "PhoneWheel Helper";
         BackColor = Bg;
@@ -52,6 +57,27 @@ public sealed class MainForm : Form
         Controls.Add(layout);
 
         layout.Controls.Add(MakeLabel("PhoneWheel Helper", 18f, FontStyle.Bold, Accent));
+
+        // Updates: a line that says whether a newer helper is out, with a button to install it.
+        var updateRow = new FlowLayoutPanel { AutoSize = true, BackColor = Bg, Margin = new Padding(0, 0, 0, 6), WrapContents = true };
+        _update.AutoSize = true;
+        _update.MaximumSize = new Size(500, 0);
+        _update.ForeColor = Soft;
+        _update.Margin = new Padding(0, 6, 10, 4);
+        _update.Text = justUpdated ? $"Updated to {Updater.CurrentLabel}. Connect your phone again with the new code."
+                                   : $"Version: {Updater.CurrentLabel}";
+        if (justUpdated) _update.ForeColor = Good;
+        _updateNow = MakeButton("Update now");
+        _updateNow.BackColor = Accent;
+        _updateNow.Visible = false;
+        _updateNow.Click += async (_, _) => await UpdateNow();
+        _checkUpdates = MakeButton("Check for updates");
+        _checkUpdates.Click += async (_, _) => await CheckUpdates(manual: true);
+        updateRow.Controls.Add(_update);
+        updateRow.Controls.Add(_updateNow);
+        updateRow.Controls.Add(_checkUpdates);
+        layout.Controls.Add(updateRow);
+
         layout.Controls.Add(MakeLabel("Open PhoneWheel on your phone and type this code:", 10f, FontStyle.Regular, Soft));
 
         _code.Font = new Font("Consolas", 40f, FontStyle.Bold);
@@ -103,6 +129,80 @@ public sealed class MainForm : Form
         _ui.Tick += (_, _) => RefreshView();
         _ui.Start();
         RefreshView();
+
+        // Release builds look for a newer helper when they open. Dev builds only check when asked.
+        if (!Updater.IsDevBuild) Shown += async (_, _) => await CheckUpdates(manual: false);
+    }
+
+    private async Task CheckUpdates(bool manual)
+    {
+        if (_updating) return;
+        _checkUpdates.Enabled = false;
+        if (manual)
+        {
+            _update.Text = "Checking for updates…";
+            _update.ForeColor = Soft;
+        }
+        var (release, problem) = await Updater.CheckAsync();
+        _checkUpdates.Enabled = true;
+        if (release != null)
+        {
+            _available = release;
+            _update.Text = $"PhoneWheel Helper {release.Tag} is available (you have {Updater.CurrentLabel}).";
+            _update.ForeColor = Accent;
+            _updateNow.Visible = true;
+        }
+        else if (manual)
+        {
+            _update.Text = problem ?? $"You have the latest helper ({Updater.CurrentLabel}).";
+            _update.ForeColor = problem == null ? Good : Color.Orange;
+        }
+    }
+
+    private async Task UpdateNow()
+    {
+        var r = _available;
+        if (r == null || _updating) return;
+        if (_server.Paired && MessageBox.Show(this,
+                "Updating restarts the helper, so your phone disconnects. Connect it again with the new code afterwards.\n\nUpdate now?",
+                "PhoneWheel", MessageBoxButtons.OKCancel) != DialogResult.OK)
+            return;
+
+        _updating = true;
+        _updateNow.Enabled = false;
+        _checkUpdates.Enabled = false;
+        string file;
+        try
+        {
+            var progress = new Progress<float>(f => _update.Text = $"Downloading {r.Tag}… {(int)(f * 100)}%");
+            file = await Updater.DownloadAsync(r, progress);
+        }
+        catch (Exception e)
+        {
+            _update.Text = e is IOException ? e.Message : "Couldn't download the update. Check your internet and try again.";
+            _update.ForeColor = Bad;
+            _updating = false;
+            _updateNow.Enabled = true;
+            _checkUpdates.Enabled = true;
+            return;
+        }
+
+        _update.Text = "Restarting with the new version…";
+        // Let go of the controller and the network ports, so the new helper can take them.
+        _ui.Stop();
+        _server.Dispose();
+        _games.Dispose();
+        _pad.Dispose();
+        try
+        {
+            Updater.SwapAndRestart(file);
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, "Couldn't install the update: " + e.Message +
+                "\n\nThe helper will close. Open it again, or download the new one from the release page.", "PhoneWheel");
+        }
+        Close();
     }
 
     private void RefreshView()
