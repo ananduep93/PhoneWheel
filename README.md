@@ -2,7 +2,7 @@
 
 Use your Android phone as a controller for **Forza Horizon 4**, **EA FC / FIFA**, or any game that supports an Xbox controller on your Windows laptop.
 
-- **Phone app:** pick a racing layout (tilt the phone, turn an on-screen wheel, or press steering arrows) with press-and-hold gas and brake buttons, or a full Xbox controller with both sticks and every button. It can switch by itself when you open a racing game or another game on the laptop.
+- **Phone app:** pick a racing layout (tilt the phone, turn an on-screen wheel, or press steering arrows) with press-and-hold gas and brake buttons, or a full Xbox controller with both sticks and every button. Every layout's buttons can be moved, resized, hidden and remapped in the built-in editor. It can switch by itself when you open a racing game or another game on the laptop.
 - **Laptop helper:** a small Windows program that receives the phone's input over your Wi-Fi and turns it into a virtual **Xbox 360 controller**, so the game thinks a real controller is plugged in.
 
 ## Download
@@ -68,6 +68,20 @@ The helper window now shows your phone as connected, the round-trip time in mill
 In the racing layouts **GAS** and **BRAKE** are big buttons: hold to press fully, let go to release. If you prefer the old slide pedals, turn on *Slide pedals* in Settings.
 
 **Tilt sensitivity:** in the layout picker or Settings, 1 is calm and 10 is twitchy. The default (5) needs about 60° of tilt for full lock. Settings also has the gentle-middle curve, dead zone, smoothing and reverse steering.
+
+### Customise buttons
+
+While playing, tap **✎ Edit buttons** in the top bar. The editor opens for the layout on screen (each layout keeps its own arrangement):
+
+- **Move:** drag any button, pedal, stick or steering control.
+- **Resize:** tap it, then drag the orange dot in its corner, or use *Smaller* / *Bigger*.
+- **Remap:** tap a button or pedal, then *Remap*, and pick any Xbox input (A B X Y, bumpers, triggers, View, Menu, Xbox, stick clicks, D-pad). Sticks can be the left or the right stick.
+- **Rename:** *Rename* changes the text on a button.
+- **Hide / Show:** hidden controls stay faded in the editor so you can bring them back.
+- **+ Add button:** adds an extra button (for example a second handbrake); added buttons can be deleted.
+- **Reset** puts that layout back to how it came, **Save** keeps your changes, **Cancel** leaves them.
+
+Nothing is sent to the laptop while the editor is open. *Gas on the left* in Settings still swaps the two pedals.
 
 ### Racing buttons (Forza Horizon 4 defaults)
 

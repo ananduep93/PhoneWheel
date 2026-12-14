@@ -38,12 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anandu.phonewheel.ButtonLayoutStore
 import com.anandu.phonewheel.ControlLayout
+import com.anandu.phonewheel.DefaultLayouts
 import com.anandu.phonewheel.ControllerState
 import com.anandu.phonewheel.LinkStatus
 import com.anandu.phonewheel.NetLink
@@ -79,8 +82,14 @@ fun DriveScreen(
   // The kind of game auto-switch last acted on. It only acts again when the game changes,
   // so a layout you pick yourself stays until then.
   var autoKind by remember { mutableIntStateOf(GameKind.NONE) }
+  // The button editor, and this layout's controls as you arranged them.
+  val context = LocalContext.current
+  val buttonStore = remember { ButtonLayoutStore(context) }
+  var editing by remember { mutableStateOf(false) }
+  var elements by remember(layout) { mutableStateOf(buttonStore.load(layout)) }
 
-  LaunchedEffect(game.kind, game.name, autoSwitch) {
+  LaunchedEffect(game.kind, game.name, autoSwitch, editing) {
+    if (editing) return@LaunchedEffect // never switch layouts under the editor
     if (!autoSwitch || game.kind == GameKind.NONE || game.kind == autoKind) return@LaunchedEffect
     delay(700) // wait until the game has really stayed in front (alt-tab flicker)
     autoKind = game.kind
@@ -131,16 +140,18 @@ fun DriveScreen(
           if (layout == ControlLayout.TILT) {
             TextButton(onClick = { tilt.recenter() }) { Text("Recenter") }
           }
+          TextButton(onClick = {
+            // Let go of everything and stop tilt steering while you edit.
+            tilt.active = false
+            state.releaseAll()
+            editing = true
+          }) { Text("✎ Edit buttons") }
           TextButton(onClick = { showSettings = true }) { Text("Settings") }
           TextButton(onClick = onDisconnect) { Text("Leave", color = Brake) }
         }
 
         key(layout, settingsVersion) {
-          if (layout == ControlLayout.GAMEPAD) {
-            GamepadLayout(state, settings, Modifier.weight(1f).fillMaxWidth())
-          } else {
-            RacingLayout(layout, state, settings, angle, Modifier.weight(1f).fillMaxWidth())
-          }
+          CustomLayoutView(layout, elements, state, settings, angle, Modifier.weight(1f).fillMaxWidth())
         }
       }
 
@@ -156,6 +167,25 @@ fun DriveScreen(
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
           modifier = Modifier.background(ButtonDown, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+      }
+
+      if (editing) {
+        fun closeEditor() {
+          editing = false
+          tilt.active = layout == ControlLayout.TILT
+        }
+        ButtonEditor(
+          layout = layout,
+          initial = elements,
+          settings = settings,
+          onSave = { list ->
+            if (list == DefaultLayouts.of(layout)) buttonStore.reset(layout) else buttonStore.save(layout, list)
+            elements = list
+            note = "${layout.title} layout saved"
+            closeEditor()
+          },
+          onCancel = { closeEditor() },
         )
       }
 
