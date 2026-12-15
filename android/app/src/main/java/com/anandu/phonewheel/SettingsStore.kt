@@ -91,6 +91,35 @@ class SettingsStore(context: Context) {
     get() = prefs.getFloat("stickDead", 0.08f)
     set(v) = prefs.edit { putFloat("stickDead", v.coerceIn(0f, 0.3f)) }
 
+  /**
+   * Left stick sensitivity from 1 (calm) to 10 (twitchy). It sets how far your thumb moves for a
+   * full push: 1 is about 2.2 cm, 10 is about 0.5 cm. 7 (about 1 cm) suits running in FIFA / FC.
+   */
+  var leftStickSensitivity: Float
+    get() = prefs.getFloat("lStickSens", 7f)
+    set(v) = prefs.edit { putFloat("lStickSens", v.coerceIn(1f, 10f)) }
+
+  /**
+   * Right stick sensitivity, same scale as the left. The right stick turns the camera or does skill
+   * moves, which need fine control, so it starts calmer at 4 (about 1.6 cm for a full push).
+   * Versions up to 1.3.0 had no setting and needed well under 1 cm, which was far too twitchy.
+   */
+  var rightStickSensitivity: Float
+    get() = prefs.getFloat("rStickSens", 4f)
+    set(v) = prefs.edit { putFloat("rStickSens", v.coerceIn(1f, 10f)) }
+
+  /**
+   * How gentle each stick is near the middle: 1 = straight line, higher = small thumb moves give
+   * small stick moves, while a full push still reaches the edge.
+   */
+  var leftStickCurve: Float
+    get() = prefs.getFloat("lStickCurve", 1.2f)
+    set(v) = prefs.edit { putFloat("lStickCurve", v.coerceIn(1f, 3f)) }
+
+  var rightStickCurve: Float
+    get() = prefs.getFloat("rStickCurve", 1.8f)
+    set(v) = prefs.edit { putFloat("rStickCurve", v.coerceIn(1f, 3f)) }
+
   /** On: a stick starts where your thumb lands. Off: it stays in a fixed place. */
   var floatingSticks: Boolean
     get() = prefs.getBoolean("floatSticks", true)
@@ -99,4 +128,12 @@ class SettingsStore(context: Context) {
   var lastLaptopIp: String
     get() = prefs.getString("lastIp", "") ?: ""
     set(v) = prefs.edit { putString("lastIp", v) }
+
+  companion object {
+    /** Thumb travel (dp) from the stick's centre to a full push, for a sensitivity from 1 to 10. */
+    fun stickTravelDp(sensitivity: Float): Float = 150f - sensitivity.coerceIn(1f, 10f) * 12f
+
+    /** Travel in cm, for the settings text (160 dp is one inch). */
+    fun stickTravelCm(sensitivity: Float): Float = stickTravelDp(sensitivity) / 160f * 2.54f
+  }
 }

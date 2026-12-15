@@ -61,6 +61,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.pow
 
 val ButtonBg = Color(0xFF1E232C)
 val ButtonDown = Color(0xFFFF6A13)
@@ -247,14 +248,34 @@ fun PedalControl(
 }
 
 /**
- * A thumbstick. With [floating] on, the stick's centre is wherever your thumb lands in the area,
- * like most mobile games. [onMove] gets x and y from -1 to 1 (up and right positive).
+ * Turns a stick push into the value sent to the game. [x] and [y] are the thumb's offset from the
+ * centre divided by the full travel (so 1 is a full push), with y down positive as on screen.
+ * Anything inside [deadZone] is 0. Past it the push is raised to [curve], so small thumb moves
+ * give small stick moves while a full push still reaches 1. Returns x and y with up positive.
+ */
+fun stickResponse(x: Float, y: Float, deadZone: Float, curve: Float): Pair<Float, Float> {
+  val len = hypot(x, y)
+  val dz = deadZone.coerceIn(0f, 0.9f)
+  if (len <= dz || len == 0f) return 0f to 0f
+  val l = min(1f, len)
+  val shaped = ((l - dz) / (1f - dz)).toDouble().pow(curve.coerceIn(1f, 3f).toDouble()).toFloat()
+  val scale = shaped / len
+  return (x * scale).coerceIn(-1f, 1f) to (-y * scale).coerceIn(-1f, 1f)
+}
+
+/**
+ * A thumbstick. With [floating] on, the stick's centre is exactly where your thumb lands, like
+ * most mobile games, so touching it never jumps the stick. [travel] is how far the thumb moves
+ * for a full push; it no longer depends on how big the stick's box is. [onMove] gets x and y from
+ * -1 to 1 (up and right positive).
  */
 @Composable
 fun Joystick(
   label: String,
   floating: Boolean,
   deadZone: Float,
+  travel: Dp,
+  curve: Float,
   onMove: (Float, Float) -> Unit,
   modifier: Modifier = Modifier,
   accent: Color = ButtonDown,
@@ -269,30 +290,19 @@ fun Joystick(
       .clip(RoundedCornerShape(26.dp))
       .background(Color(0xFF12161C))
       .border(1.dp, Edge, RoundedCornerShape(26.dp))
-      .pointerInput(floating, deadZone) {
+      .pointerInput(floating, deadZone, travel, curve) {
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false)
-          val radius = min(size.width, size.height) * 0.32f
+          val radius = travel.toPx().coerceAtLeast(1f)
           val home = Offset(size.width / 2f, size.height / 2f)
-          val c = if (floating) {
-            Offset(
-              down.position.x.coerceIn(radius, size.width - radius),
-              down.position.y.coerceIn(radius, size.height - radius),
-            )
-          } else home
+          val c = if (floating) down.position else home
           center = c
           fun update(pos: Offset) {
-            var d = (pos - c) / radius
-            val len = d.getDistance()
-            if (len > 1f) d /= len
-            knob = d
-            val l = min(1f, len)
-            if (l <= deadZone || l == 0f) {
-              onMoveNow(0f, 0f)
-            } else {
-              val scale = ((l - deadZone) / (1f - deadZone)) / l
-              onMoveNow((d.x * scale).coerceIn(-1f, 1f), (-d.y * scale).coerceIn(-1f, 1f))
-            }
+            val raw = (pos - c) / radius
+            val len = raw.getDistance()
+            knob = if (len > 1f) raw / len else raw
+            val (x, y) = stickResponse(raw.x, raw.y, deadZone, curve)
+            onMoveNow(x, y)
           }
           update(down.position)
           while (true) {
@@ -309,9 +319,11 @@ fun Joystick(
       },
   ) {
     Canvas(Modifier.fillMaxSize()) {
-      val radius = min(size.width, size.height) * 0.32f
-      val c = center ?: Offset(size.width / 2f, size.height / 2f)
+      // While your thumb is down the ring shows the real travel for a full push.
+      val full = travel.toPx()
       val active = center != null
+      val radius = if (active) full else min(full, min(size.width, size.height) * 0.4f)
+      val c = center ?: Offset(size.width / 2f, size.height / 2f)
       drawCircle(Color(0xFF1E242E), radius, c)
       drawCircle(if (active) accent.copy(alpha = 0.7f) else Edge, radius, c, style = Stroke(3.dp.toPx()))
       drawCircle(if (active) accent else Color(0xFF3A4250), radius * 0.45f, c + knob * radius)

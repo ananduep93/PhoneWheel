@@ -155,8 +155,12 @@ fun ElementControl(
     }
     ElementKind.STICK -> Joystick(
       el.label, settings.floatingSticks, settings.stickDeadZone,
-      { x, y -> if (el.rightStick) { state.rx = x; state.ry = y } else { state.lx = x; state.ly = y } },
-      modifier,
+      travel = SettingsStore.stickTravelDp(
+        if (el.rightStick) settings.rightStickSensitivity else settings.leftStickSensitivity,
+      ).dp,
+      curve = if (el.rightStick) settings.rightStickCurve else settings.leftStickCurve,
+      onMove = { x, y -> if (el.rightStick) { state.rx = x; state.ry = y } else { state.lx = x; state.ly = y } },
+      modifier = modifier,
     )
     ElementKind.DPAD -> DPad(state, modifier)
     ElementKind.WHEEL -> SteeringWheel(state, settings, modifier)

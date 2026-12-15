@@ -220,6 +220,7 @@ fun DriveScreen(
     SettingsDialog(
       settings = settings,
       tiltAvailable = tilt.available,
+      controllerFirst = !layout.racing,
       onDismiss = {
         showSettings = false
         settingsVersion++
@@ -229,7 +230,12 @@ fun DriveScreen(
 }
 
 @Composable
-private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDismiss: () -> Unit) {
+private fun SettingsDialog(
+  settings: SettingsStore,
+  tiltAvailable: Boolean,
+  controllerFirst: Boolean,
+  onDismiss: () -> Unit,
+) {
   var sens by remember { mutableFloatStateOf(settings.tiltSensitivity) }
   var curve by remember { mutableFloatStateOf(settings.tiltCurve) }
   var dead by remember { mutableFloatStateOf(settings.deadZoneDeg) }
@@ -241,6 +247,25 @@ private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDi
   var swap by remember { mutableStateOf(settings.swapPedals) }
   var stickDead by remember { mutableFloatStateOf(settings.stickDeadZone) }
   var floating by remember { mutableStateOf(settings.floatingSticks) }
+  var lSens by remember { mutableFloatStateOf(settings.leftStickSensitivity) }
+  var rSens by remember { mutableFloatStateOf(settings.rightStickSensitivity) }
+  var lCurve by remember { mutableFloatStateOf(settings.leftStickCurve) }
+  var rCurve by remember { mutableFloatStateOf(settings.rightStickCurve) }
+
+  val controllerSection: @Composable () -> Unit = {
+    Section("Controller")
+    SettingRow("Sticks start where your thumb lands", floating) { floating = it; settings.floatingSticks = it }
+    Label("Right stick sensitivity ${rSens.toInt()} of 10 (full push at ${"%.1f".format(SettingsStore.stickTravelCm(rSens.toInt().toFloat()))} cm of thumb move)")
+    Slider(value = rSens, onValueChange = { rSens = it; settings.rightStickSensitivity = it.toInt().toFloat() }, valueRange = 1f..10f, steps = 8)
+    Label("Right stick gentle middle: ${"%.1f".format(rCurve)} (1 = even, higher = finer small moves)")
+    Slider(value = rCurve, onValueChange = { rCurve = it; settings.rightStickCurve = it }, valueRange = 1f..3f)
+    Label("Left stick sensitivity ${lSens.toInt()} of 10 (full push at ${"%.1f".format(SettingsStore.stickTravelCm(lSens.toInt().toFloat()))} cm of thumb move)")
+    Slider(value = lSens, onValueChange = { lSens = it; settings.leftStickSensitivity = it.toInt().toFloat() }, valueRange = 1f..10f, steps = 8)
+    Label("Left stick gentle middle: ${"%.1f".format(lCurve)} (1 = even, higher = finer small moves)")
+    Slider(value = lCurve, onValueChange = { lCurve = it; settings.leftStickCurve = it }, valueRange = 1f..3f)
+    Label("Stick dead zone ${(stickDead * 100).toInt()}%")
+    Slider(value = stickDead, onValueChange = { stickDead = it; settings.stickDeadZone = it }, valueRange = 0f..0.3f)
+  }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -248,9 +273,11 @@ private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDi
     title = { Text("Settings") },
     text = {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        // On the Controller layout the stick settings come first, since they are what you came for.
+        if (controllerFirst) controllerSection()
         Section("Tilt steering")
         if (!tiltAvailable) Text("This phone has no tilt sensor.", fontSize = 12.sp, color = Brake)
-        Label("Sensitivity ${sens.toInt()} of 10 (full steering at ${(100f - sens.toInt() * 8f).toInt()}° of tilt)")
+        Label("Tilt sensitivity ${sens.toInt()} of 10 (full steering at ${(100f - sens.toInt() * 8f).toInt()}° of tilt)")
         Slider(value = sens, onValueChange = { sens = it; settings.tiltSensitivity = it.toInt().toFloat() }, valueRange = 1f..10f, steps = 8)
         Label("Gentle middle: ${"%.1f".format(curve)} (1 = even, higher = calmer near straight)")
         Slider(value = curve, onValueChange = { curve = it; settings.tiltCurve = it }, valueRange = 1f..2.5f)
@@ -272,10 +299,7 @@ private fun SettingsDialog(settings: SettingsStore, tiltAvailable: Boolean, onDi
         }
         SettingRow("Gas on the left, brake on the right", swap) { swap = it; settings.swapPedals = it }
 
-        Section("Controller")
-        SettingRow("Sticks start where your thumb lands", floating) { floating = it; settings.floatingSticks = it }
-        Label("Stick dead zone ${(stickDead * 100).toInt()}%")
-        Slider(value = stickDead, onValueChange = { stickDead = it; settings.stickDeadZone = it }, valueRange = 0f..0.3f)
+        if (!controllerFirst) controllerSection()
       }
     },
   )

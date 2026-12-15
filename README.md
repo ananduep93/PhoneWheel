@@ -104,6 +104,8 @@ Nothing is sent to the laptop while the editor is open. *Gas on the left* in Set
 
 Choose **Controller** (or let it switch by itself). Every Xbox control is there, in the usual places: left stick to move, right stick for skill moves, A pass, X shoot, B long ball, Y through ball, RT sprint, LB/RB/LT for the game's modifiers, D-pad for tactics. The sticks start where your thumb lands, so you don't have to hit them exactly (turn this off in Settings if you prefer fixed sticks).
 
+**Stick sensitivity:** Settings → Controller has a sensitivity (1 calm to 10 twitchy) and a gentle-middle curve for each stick. Sensitivity sets how far your thumb moves for a full push; the ring around your thumb shows that distance. The right stick starts calmer (4, about 1.6 cm) than the left (7, about 1 cm), because camera and skill moves need fine control.
+
 ### How the laptop knows the game
 
 The helper looks at which app is in front once a second. It has a list of racing games (Forza, Need for Speed, The Crew, F1, Dirt, Assetto Corsa, BeamNG and more) and football games (EA FC, FIFA, eFootball). Any other app that fills the whole screen counts as a game, so the phone shows the full controller.
@@ -134,6 +136,7 @@ The updater came in v1.1.0, so install that version by hand once. Builds from th
 - **"The helper on your laptop is older than this app":** download the new PhoneWheelHelper.exe from the latest release, close the old helper, open the new one, and connect again.
 - **The phone doesn't switch layouts:** check *Switch by itself* is on in the layout picker, and that the helper shows the game in front. If it shows the wrong kind, use the helper's buttons or game list (see above).
 - **Steering is too sensitive:** lower *Tilt sensitivity*, or raise *Smoothing* or the *Gentle middle* curve.
+- **A stick is too sensitive (camera spins, can't aim):** in Settings → Controller, lower that stick's sensitivity or raise its gentle-middle curve.
 - **Steering goes the wrong way:** Settings → *Reverse steering direction*.
 - **Laggy:** stay close to the router, use 5 GHz Wi-Fi, and keep the laptop in Performance mode. The helper shows the round trip: under about 20 ms is good.
 - **Forza doesn't react:** check the helper says the virtual controller is ready. You can also press Win+R, type `joy.cpl` and see the "Controller (XBOX 360 For Windows)" respond to the phone.
